@@ -1,41 +1,72 @@
-# MediCare+ | Clinic Appointment Booking System
+# MediCare+ — Clinic Appointment Booking System
 
-A full-stack **MERN (MongoDB, Express.js, React, Node.js)** web application where patients search doctors and book conflict-free appointments, doctors manage their profiles and weekly schedules, and admins oversee approvals and clinic operations.
+Full-stack **MERN** clinic appointment booking application with role-based portals for **Patients**, **Doctors**, and **Admins**.
 
-## Tech Stack
+## Live Deployment & Stack
 
-- **Frontend:** React, Vite, Tailwind CSS, React Router, Recharts, Lucide Icons (deployed on **Vercel**)
-- **Backend:** Node.js, Express.js, JWT Authentication (deployed on **Render**)
-- **Database:** MongoDB Atlas (with Mongoose & unique slot indexing to prevent double bookings)
+- **Frontend (Vercel):** `[https://clinic-appointment-booking-system-swart.vercel.app](https://clinic-appointment-booking-system-swart.vercel.app)` (React + Vite)
+- **Backend (Render):** `[https://medicare-backend-o7dy.onrender.com](https://medicare-backend-o7dy.onrender.com)` (Node.js + Express, health check: `/api/health`)
+- **Database:** MongoDB Atlas (`cluster0.olravgm.mongodb.net/clinic`)
+
+## Recent UI & Layout Updates
+
+- Added a dedicated vertical sidebar layout for logged-in patients (`frontend/src/patient/PatientLayout.jsx`) with **MediCare+**, **Appointments**, **Find Doctors**, patient profile card, and **Logout**.
+- Routed `/patient/appointments`, `/patient/doctors`, and `/patient/doctors/:id/reviews` inside `PatientLayout` (with `/doctors` redirecting logged-in patients to `/patient/doctors`).
+- Removed the footer from `frontend/src/website/SiteLayout.jsx` and tightened spacing/sidebar rules in `frontend/src/styles/app.css`.
 
 ## Project Structure
 
 ```text
-clinic-appointment-booking-system/
-├── backend/                  # Express.js & MongoDB REST API
+├── backend/
 │   ├── routes/
-│   │   ├── admin.js          # Admin stats, doctor & hospital approval routes
-│   │   ├── auth.js           # Role-based registration & login endpoints
-│   │   ├── doctor.js         # Doctor profile & availability schedule routes
-│   │   └── patient.js        # Doctor search, slot booking, cancel & reviews
-│   ├── auth.js               # JWT verification & role-guard middleware
-│   ├── models.js             # Mongoose schemas (User, Doctor, Appointment, Review)
-│   ├── server.js             # Express app entry point & MongoDB connection
-│   ├── .env.example          # Environment variable template
-│   └── package.json
-└── frontend/                 # React + Vite Client Application
-    ├── public/
+│   ├── server.js
+│   └── .env.example
+└── frontend/
     ├── src/
-    │   ├── admin/            # Admin dashboard, approvals & profile requests
-    │   ├── auth/             # Unified login & registration pages
-    │   ├── doctor/           # Doctor dashboard, schedule & availability setup
-    │   ├── patient/          # Doctor discovery, slot booking & appointment history
-    │   ├── services/         # API client, state store & mock/seed helpers
-    │   ├── shared/           # Reusable UI components, context & constants
-    │   ├── styles/           # Global & scoped application stylesheets
-    │   ├── website/          # Public pages (Home, About, Book our Hospital, Contact)
-    │   ├── App.jsx           # Role-based routing configuration
-    │   └── main.jsx
-    ├── .env.example          # Frontend environment template (VITE_API_URL)
-    ├── vercel.json           # SPA rewrite rules for Vercel deployment
-    └── package.json
+    │   ├── admin/
+    │   ├── auth/
+    │   ├── doctor/
+    │   ├── patient/
+    │   │   ├── pages/
+    │   │   └── PatientLayout.jsx
+    │   ├── services/
+    │   ├── shared/
+    │   ├── styles/app.css
+    │   └── website/SiteLayout.jsx
+    └── vite.config.js
+
+```
+
+## Environment Variables
+
+### Backend (`backend/.env`)
+
+```
+env MONGO_URI=mongodb+srv://<user>:<password>@cluster0.olravgm.mongodb.net/clinic?retryWrites=true&w=majority&appName=Cluster0 JWT_SECRET=your_jwt_secret CLIENT_URL=[https://clinic-appointment-booking-system-swart.vercel.app](https://clinic-appointment-booking-system-swart.vercel.app) ADMIN_EMAIL=[admin@medicare.com](mailto:admin@medicare.com) ADMIN_PASSWORD=change_me
+
+```
+
+### Frontend (Vercel → Config / `.env`)
+
+```
+env VITE_API_URL=[https://medicare-backend-o7dy.onrender.com](https://medicare-backend-o7dy.onrender.com)
+
+```
+
+## Local Setup
+
+```bash 
+# Backend 
+npm install 
+npm start
+
+# Frontend
+npm install 
+npm run dev
+
+```
+
+## Demo Credentials
+
+- **Admin:** `[admin@medicare.com](mailto:admin@medicare.com)` / `admin123`
+- **Patient (local/demo):** `[patient@medicare.in](mailto:patient@medicare.in)` / `patient123`
