@@ -4,7 +4,7 @@ Full-stack **MERN** clinic appointment booking application with role-based porta
 
 ## Live Deployment & Stack
 
-- **Frontend (Vercel):** `[https://clinic-appointment-booking-system-swart.vercel.app](https://clinic-appointment-booking-system-swart.vercel.app)` (React + Vite)
+- **Frontend (Vercel):** `https://clinic-appointment-booking-system-swart.vercel.app/` (React + Vite)
 - **Backend (Render):** `[https://medicare-backend-o7dy.onrender.com](https://medicare-backend-o7dy.onrender.com)` (Node.js + Express, health check: `/api/health`)
 - **Database:** MongoDB Atlas (`cluster0.olravgm.mongodb.net/clinic`)
 
