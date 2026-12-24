@@ -57,25 +57,25 @@
 
 .mc-app .container {
     max-width: 1000px;
-    margin: 2rem auto;
-    padding: 0 1rem;
+    margin: var(--sp-page-y, 1rem) auto;
+    padding: 0 var(--sp-page-x, 1.25rem);
 }
 
 .mc-app .card {
     background: #fff;
-    padding: 1.5rem;
+    padding: var(--sp-card, 1.1rem);
     border-radius: 10px;
     border: 1px solid #e2e8f0;
-    margin-bottom: 1rem;
+    margin-bottom: var(--sp-gap, .875rem);
 }
 
 .mc-app .auth-card {
     max-width: 420px;
-    margin: 2rem auto;
+    margin: var(--sp-gap, .875rem) auto;
 }
 
 .mc-app .form-group {
-    margin-bottom: 1rem;
+    margin-bottom: .7rem;
 }
 
 .mc-app label {
@@ -85,9 +85,10 @@
     margin-bottom: 0.3rem;
 }
 
-.mc-app input, .mc-app select {
+.mc-app input,
+.mc-app select {
     width: 100%;
-    padding: 0.6rem;
+    padding: 0.5rem 0.6rem;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     font-size: 0.95rem;
@@ -188,11 +189,11 @@
     cursor: pointer;
 }
 
-.mc-app button.slot.active, .mc-app button.slot.selected {
+.mc-app button.slot.active,
+.mc-app button.slot.selected {
     background-color: #2563eb !important;
     color: #ffffff !important;
 }
-
 
 .mc-app .slot.selected {
     background: #2563eb;
@@ -255,10 +256,327 @@
 .mc-app .mc-page-wrapper {
     max-width: 1100px;
     margin: 0 auto;
-    padding: 0 1.25rem;
+    padding: 0 var(--sp-page-x, 1.25rem);
 }
 
 .mc-app .demo-account-btn:focus {
     outline: 2px solid #2563eb;
     outline-offset: 2px;
+}
+
+/* Vertical role sub-tabs for Patient, Doctor, and Admin panels */
+.mc-app .role-tabs-shell {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+}
+
+.mc-app .role-tabs-bar {
+    display: flex;
+    flex-direction: column;
+    min-width: 210px;
+    gap: 6px;
+    border-right: 1px solid #e2e8f0;
+    padding-right: 12px;
+}
+
+.mc-app .role-tabs-bar button,
+.mc-app .role-tabs-bar a {
+    text-align: left;
+    padding: 10px 14px;
+    border-radius: 8px;
+}
+
+.mc-app .role-tabs-panel {
+    flex: 1;
+    min-width: 0;
+}
+
+@media (max-width: 768px) {
+    .mc-app .role-tabs-shell {
+        flex-direction: column;
+    }
+
+    .mc-app .role-tabs-bar {
+        flex-direction: row;
+        flex-wrap: wrap;
+        min-width: 0;
+        border-right: 0;
+        border-bottom: 1px solid #e2e8f0;
+        padding-right: 0;
+        padding-bottom: 8px;
+    }
+}
+.mc-app .mc-role-shell {
+    display: flex;
+    min-height: 100vh;
+    background: #f8fafc;
+}
+
+.mc-app .mc-role-sidebar {
+    width: 248px;
+    flex-shrink: 0;
+    background: #ffffff;
+    border-right: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 14px;
+}
+
+.mc-app .mc-role-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 8px 20px;
+}
+
+.mc-app .mc-role-brand-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #2563eb;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 1.15rem;
+}
+
+.mc-app .mc-role-brand-text {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.mc-app .mc-role-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.mc-app .mc-role-link {
+    text-decoration: none;
+    color: #475569;
+    font-weight: 600;
+    padding: 10px 12px;
+    border-radius: 10px;
+}
+
+.mc-app .mc-role-link.is-active {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.mc-app .mc-role-footer {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 16px;
+}
+
+.mc-app .mc-role-user-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.mc-app .mc-role-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #2563eb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+}
+
+.mc-app .mc-role-user-name {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.mc-app .mc-role-user-role {
+    font-size: 0.78rem;
+    color: #64748b;
+}
+
+.mc-app .mc-role-logout {
+    background: transparent;
+    border: 0;
+    color: #dc2626;
+    font-weight: 600;
+    text-align: left;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.mc-app .mc-role-main {
+    flex: 1;
+    min-width: 0;
+    padding: 20px 24px;
+}
+/* Patient vertical sidebar layout (matches Doctor & Admin portals) */
+.mc-app.mc-role-shell {
+    display: flex;
+    min-height: 100vh;
+    background: #f8fafc;
+}
+
+.mc-app .mc-role-sidebar {
+    width: 248px;
+    flex-shrink: 0;
+    background: #ffffff;
+    border-right: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 14px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+}
+
+.mc-app .mc-role-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 8px 20px;
+    border-bottom: 1px solid #f1f5f9;
+    margin-bottom: 16px;
+}
+
+.mc-app .mc-role-brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #2563eb;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mc-app .mc-role-brand-text {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.mc-app .mc-role-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.mc-app .mc-role-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: #475569;
+    font-weight: 500;
+    font-size: 0.95rem;
+    padding: 11px 14px;
+    border-radius: 10px;
+}
+
+.mc-app .mc-role-link:hover {
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+.mc-app .mc-role-link.is-active {
+    background: #eff6ff;
+    color: #2563eb;
+    font-weight: 600;
+}
+
+.mc-app .mc-role-footer {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.mc-app .mc-role-user-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.mc-app .mc-role-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #2563eb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.mc-app .mc-role-user-name {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.mc-app .mc-role-user-role {
+    font-size: 0.78rem;
+    color: #64748b;
+}
+
+.mc-app .mc-role-logout {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    border: 0;
+    color: #dc2626;
+    font-weight: 600;
+    font-size: 0.92rem;
+    text-align: left;
+    padding: 10px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.mc-app .mc-role-logout:hover {
+    background: #fef2f2;
+}
+
+.mc-app .mc-role-main {
+    flex: 1;
+    min-width: 0;
+    padding: 24px;
+}
+
+@media (max-width: 768px) {
+    .mc-app.mc-role-shell {
+        flex-direction: column;
+    }
+
+    .mc-app .mc-role-sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+        border-right: 0;
+        border-bottom: 1px solid #e2e8f0;
+    }
 }
