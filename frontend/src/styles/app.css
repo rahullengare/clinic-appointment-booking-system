@@ -132,8 +132,42 @@
 
 .mc-app .filters {
     display: flex;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.mc-app .filters > * {
+    flex: 1 1 160px;
+    min-width: 0;
+}
+
+.mc-app .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.mc-app .filter-grid > * {
+    min-width: 0;
+}
+
+.mc-app .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.mc-app .filter-bar select {
+    width: auto;
+    flex: 0 1 220px;
+}
+
+.mc-app .filter-bar .btn {
+    flex: 0 0 auto;
 }
 
 .mc-app .grid {
