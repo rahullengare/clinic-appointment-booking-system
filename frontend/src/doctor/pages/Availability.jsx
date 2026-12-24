@@ -1,13 +1,13 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { findDoctor, getDoctors, write } from '../../services/store'
+import { findDoctor, getDoctors, write, fetchDoctorProfile, updateDoctorAvailability } from '../../services/store'
 import { useUser } from '../../shared/context/UserContext'
 import { doctors } from '../../services/mockData'
 import Sidebar from '../../shared/components/Sidebar'
 import PageHeader from '../../shared/components/PageHeader'
 import Toast from '../../shared/components/Toast'
 import Button from '../../shared/components/Button'
-import { Clock, Plus, Trash2, Save } from 'lucide-react'
+import { Clock, Plus, Trash2, Save, Loader2 } from 'lucide-react'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const SLOT_MINUTES_OPTIONS = [15, 20, 30, 45, 60]
@@ -23,36 +23,41 @@ for (let hour = 6; hour <= 22; hour++) {
 function Availability() {
   const navigate = useNavigate()
   const { user } = useUser()
-  const currentDoctor = findDoctor(user?.doctorId || user?.id)
-  const [availability, setAvailability] = useState(() => {
-    if (currentDoctor && currentDoctor.weeklyAvailability) {
-      return currentDoctor.weeklyAvailability
-    }
-    return []
-  })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [currentDoctor, setCurrentDoctor] = useState(null)
+  const [availability, setAvailability] = useState([])
   const [selectedDay, setSelectedDay] = useState('Monday')
   const [toast, setToast] = useState(null)
   const [validationErrors, setValidationErrors] = useState({})
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!user || user.role !== 'doctor') {
       navigate('/login')
+      return
     }
+    loadDoctorProfile()
   }, [user, navigate])
 
-  useEffect(() => {
-    if (currentDoctor) {
-      const doctors = getDoctors()
-      const updatedDoctors = doctors.map(d => 
-        String(d.id) === String(currentDoctor.id) 
-          ? { ...d, weeklyAvailability: availability }
-          : d
-      )
-      write('mc_doctors', updatedDoctors)
+  const loadDoctorProfile = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const result = await fetchDoctorProfile()
+      if (!result.ok) {
+        setError(result.error || 'Failed to load doctor profile')
+        setCurrentDoctor(null)
+      } else {
+        setCurrentDoctor(result.doctor)
+        setAvailability(result.doctor?.weeklyAvailability || [])
+      }
+    } catch (err) {
+      setError('Cannot reach the server. Is the backend running?')
+    } finally {
+      setLoading(false)
     }
-  }, [availability, currentDoctor])
-
-  if (!user || user.role !== 'doctor') return null
+  }
 
   const generateTimeSlots = (daySchedule) => {
     if (!daySchedule) return []
@@ -81,7 +86,42 @@ function Availability() {
   const selectedDaySchedule = availability.find(a => a.day === selectedDay)
   const timeSlots = useMemo(() => generateTimeSlots(selectedDaySchedule), [selectedDaySchedule])
 
-  const handleAvailabilitySave = () => {
+  if (!user || user.role !== 'doctor') return null
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen bg-gray-50">
+        <Sidebar userRole="doctor" />
+        <main className="flex-1 p-6 pt-20 lg:pt-6 lg:p-8 mc-page-wrapper">
+          <PageHeader 
+            title="Availability Settings"
+            subtitle="Manage your weekly schedule"
+          />
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="animate-spin text-blue-600" size={32} />
+            <span className="ml-3 text-gray-600">Loading...</span>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  if (error && !currentDoctor) {
+    return (
+      <div className="flex min-h-screen bg-gray-50">
+        <Sidebar userRole="doctor" />
+        <main className="flex-1 p-6 pt-20 lg:pt-6 lg:p-8 mc-page-wrapper">
+          <PageHeader 
+            title="Availability Settings"
+            subtitle="Manage your weekly schedule"
+          />
+          <div className="text-red-600">{error}</div>
+        </main>
+      </div>
+    )
+  }
+
+  const handleAvailabilitySave = async () => {
     const errors = {}
     availability.forEach(daySchedule => {
       if (daySchedule.start >= daySchedule.end) {
@@ -96,16 +136,20 @@ function Availability() {
     }
     
     setValidationErrors({})
-    if (currentDoctor) {
-      const doctors = getDoctors()
-      const updatedDoctors = doctors.map(d => 
-        String(d.id) === String(currentDoctor.id) 
-          ? { ...d, weeklyAvailability: availability }
-          : d
-      )
-      write('mc_doctors', updatedDoctors)
+    setSaving(true)
+    try {
+      const result = await updateDoctorAvailability(availability)
+      if (!result.ok) {
+        setToast({ message: result.error || 'Failed to update availability', type: 'error' })
+        return
+      }
+      setCurrentDoctor(result.doctor)
+      setToast({ message: 'Availability updated successfully', type: 'success' })
+    } catch (err) {
+      setToast({ message: 'Cannot reach the server. Is the backend running?', type: 'error' })
+    } finally {
+      setSaving(false)
     }
-    setToast({ message: 'Availability updated successfully', type: 'success' })
   }
 
   const addAvailabilityDay = (day) => {
@@ -152,8 +196,8 @@ function Availability() {
         <div className="card p-6 mb-8">
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-lg font-semibold text-gray-900">Weekly Availability</h3>
-            <Button variant="primary" icon={Save} onClick={handleAvailabilitySave}>
-              Save Changes
+            <Button variant="primary" icon={Save} onClick={handleAvailabilitySave} disabled={saving}>
+              {saving ? 'Saving...' : 'Save Changes'}
             </Button>
           </div>
 

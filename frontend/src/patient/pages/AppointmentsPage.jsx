@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getApprovedDoctors, hasReviewed, getClinicAppointments, startMs, isHistory } from '../../services/store'
+import { getApprovedDoctors, hasReviewed, getClinicAppointments, startMs, isHistory, fetchPatientAppointments, cancelPatientAppointment, reschedulePatientAppointment } from '../../services/store'
 import { useToast } from '../../shared/components/ToastProvider'
 import ConfirmDialog from '../../shared/components/ConfirmDialog'
 import { useUser } from '../../shared/context/UserContext'
@@ -14,21 +14,55 @@ export function AppointmentsPage({ list, onReschedule, onCancel, existingAppoint
     const [reviewAppt, setReviewAppt] = useState(null);
     const [appointments, setAppointments] = useState(list);
     const [tab, setTab] = useState('active');
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
     const doctors = getApprovedDoctors();
 
-    const loadAppointments = () => {
-        setAppointments(getClinicAppointments().filter((a) => a.patientEmail === user?.email));
+    const loadAppointments = async () => {
+        setLoading(true);
+        setError('');
+        const USE_API = import.meta.env.VITE_USE_API === 'true';
+        if (USE_API) {
+            try {
+                const result = await fetchPatientAppointments();
+                if (result.ok) {
+                    setAppointments(result.appointments);
+                } else {
+                    setError(result.error || 'Failed to load appointments');
+                }
+            } catch (err) {
+                setError('Cannot reach the server. Is the backend running?');
+            }
+        } else {
+            setAppointments(getClinicAppointments().filter((a) => a.patientEmail === user?.email));
+        }
+        setLoading(false);
     };
 
     useEffect(() => {
-        loadAppointments();
-        const handleStorageChange = () => loadAppointments();
+        if (user?.email) {
+            loadAppointments();
+        }
+        const handleStorageChange = () => {
+            const USE_API = import.meta.env.VITE_USE_API === 'true';
+            if (!USE_API) loadAppointments();
+        };
         window.addEventListener('storage', handleStorageChange);
         return () => window.removeEventListener('storage', handleStorageChange);
     }, [user?.email]);
 
-    const getDoctorInfo = (doctorId) => {
-        const doctor = doctors.find(d => String(d.id) === String(doctorId));
+    const getDoctorInfo = (appointment) => {
+        // If appointment has populated doctor info from backend, use it
+        if (appointment.doctorName) {
+            return {
+                name: appointment.doctorName,
+                specialization: appointment.doctorSpecialization || '—',
+                fee: appointment.fee || 0,
+                weeklyAvailability: appointment.weeklyAvailability || []
+            };
+        }
+        // Otherwise fall back to local doctors list
+        const doctor = doctors.find(d => String(d.id) === String(appointment.doctorId));
         return doctor || {
             name: 'Unknown doctor',
             specialization: '—',
@@ -55,11 +89,26 @@ export function AppointmentsPage({ list, onReschedule, onCancel, existingAppoint
         setConfirmAppt(appt);
     };
 
-    const confirmCancel = () => {
+    const confirmCancel = async () => {
         if (confirmAppt) {
-            onCancel(confirmAppt.id);
+            const USE_API = import.meta.env.VITE_USE_API === 'true';
+            if (USE_API) {
+                try {
+                    const result = await cancelPatientAppointment(confirmAppt.id);
+                    if (result.ok) {
+                        showToast('Appointment cancelled successfully', 'success');
+                        loadAppointments();
+                    } else {
+                        showToast(result.error || 'Failed to cancel appointment', 'error');
+                    }
+                } catch (err) {
+                    showToast('Cannot reach the server. Is the backend running?', 'error');
+                }
+            } else {
+                onCancel(confirmAppt.id);
+                loadAppointments();
+            }
             setConfirmAppt(null);
-            loadAppointments();
         }
     };
 
@@ -67,6 +116,22 @@ export function AppointmentsPage({ list, onReschedule, onCancel, existingAppoint
     const active = sorted.filter((a) => !isHistory(a));
     const history = sorted.filter(isHistory).reverse();
     const shown = tab === 'history' ? history : active;
+
+    if (loading) {
+        return (
+            <div className="mc-page-wrapper">
+                <p>Loading appointments...</p>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="mc-page-wrapper">
+                <p style={{ color: '#dc2626' }}>{error}</p>
+            </div>
+        );
+    }
 
     return (
         <div className="mc-page-wrapper">
@@ -76,7 +141,7 @@ export function AppointmentsPage({ list, onReschedule, onCancel, existingAppoint
                 <button className={`btn ${tab === 'history' ? '' : 'btn-outline'}`} onClick={() => setTab('history')}>History ({history.length})</button>
             </div>
             {shown.length === 0 ? <div className="card">{tab === 'history' ? 'No past appointments yet. Visits move here 1 hour 30 minutes after the slot time.' : 'No active appointments. Book one from Find Doctors.'}</div> : shown.map((a) => {
-                const doctorInfo = getDoctorInfo(a.doctorId);
+                const doctorInfo = getDoctorInfo(a);
                 const slotDisplay = formatSlot(a.slotStart);
                 return (
                 <div key={a.id} className="card appt-row">
@@ -106,30 +171,54 @@ export function AppointmentsPage({ list, onReschedule, onCancel, existingAppoint
             {editAppt && (
                 <SlotModal
                     title="Reschedule Slot"
-                    doctor={getDoctorInfo(editAppt.doctorId)}
+                    doctor={getDoctorInfo(editAppt)}
                     existingAppointments={existingAppointments}
                     ignoreAppointmentId={editAppt.id}
                     currentAppointment={{ ...editAppt, slot: formatSlot(editAppt.slotStart), reason: editAppt.reason || '' }}
                     onClose={() => setEditAppt(null)}
-                    onSave={(date, slot, reason) => {
-                        const err = onReschedule(editAppt.id)(date, slot, reason);
-                        if (err) return;
-                        setEditAppt(null);
-                        loadAppointments();
+                    onSave={async (date, slot, reason) => {
+                        const USE_API = import.meta.env.VITE_USE_API === 'true';
+                        // Convert 12-hour format to 24-hour format for backend
+                        const to24 = (t) => { const [hm, ap] = t.split(' '); let [h, m] = hm.split(':').map(Number); if (ap === 'PM' && h < 12) h += 12; if (ap === 'AM' && h === 12) h = 0; return [h, m] }
+                        const fmt = (h, m) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+                        const [h, m] = to24(slot);
+                        const slotStart = fmt(h, m);
+
+                        if (USE_API) {
+                            try {
+                                const result = await reschedulePatientAppointment(editAppt.id, date, slotStart, reason);
+                                if (result.ok) {
+                                    showToast('Appointment rescheduled successfully', 'success');
+                                    setEditAppt(null);
+                                    loadAppointments();
+                                    return null;
+                                } else {
+                                    return result.error || 'Failed to reschedule appointment';
+                                }
+                            } catch (err) {
+                                return 'Cannot reach the server. Is the backend running?';
+                            }
+                        } else {
+                            const err = onReschedule(editAppt.id)(date, slot, reason);
+                            if (err) return err;
+                            setEditAppt(null);
+                            loadAppointments();
+                            return null;
+                        }
                     }}
                 />
             )}
             {confirmAppt && (
                 <ConfirmDialog
                     title="Cancel Appointment"
-                    message={`Cancel this appointment with ${getDoctorInfo(confirmAppt.doctorId).name} on ${formatDate(confirmAppt.date)} at ${formatSlot(confirmAppt.slotStart)}?`}
+                    message={`Cancel this appointment with ${getDoctorInfo(confirmAppt).name} on ${formatDate(confirmAppt.date)} at ${formatSlot(confirmAppt.slotStart)}?`}
                     onConfirm={confirmCancel}
                     onCancel={() => setConfirmAppt(null)}
                 />
             )}
             {reviewAppt && (
                 <ReviewModal
-                    appointment={{ ...reviewAppt, doctorName: getDoctorInfo(reviewAppt.doctorId).name, specialization: getDoctorInfo(reviewAppt.doctorId).specialization }}
+                    appointment={{ ...reviewAppt, doctorName: getDoctorInfo(reviewAppt).name, specialization: getDoctorInfo(reviewAppt).specialization }}
                     onClose={() => setReviewAppt(null)}
                     onSubmit={() => {
                         setReviewAppt(null);

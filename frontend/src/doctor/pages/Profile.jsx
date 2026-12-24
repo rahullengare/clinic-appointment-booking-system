@@ -1,16 +1,19 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { findDoctor, getDoctorProfileRequest, addProfileRequest, cancelProfileRequest } from '../../services/store'
+import { findDoctor, getDoctorProfileRequest, addProfileRequest, cancelProfileRequest, fetchDoctorProfile } from '../../services/store'
 import { useUser } from '../../shared/context/UserContext'
 import { useToast } from '../../shared/components/ToastProvider'
 import Sidebar from '../../shared/components/Sidebar'
 import PageHeader from '../../shared/components/PageHeader'
-import { Stethoscope, User, Mail, Phone, MapPin, Calendar, Edit2, X, Check, AlertCircle } from 'lucide-react'
+import { Stethoscope, User, Mail, Phone, MapPin, Calendar, Edit2, X, Check, AlertCircle, Loader2 } from 'lucide-react'
 
 function DoctorProfile() {
   const navigate = useNavigate()
   const { user } = useUser()
   const { showToast } = useToast()
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [currentDoctor, setCurrentDoctor] = useState(null)
   const [isEditing, setIsEditing] = useState(false)
   const [profileRequest, setProfileRequest] = useState(null)
   const [showApprovedNote, setShowApprovedNote] = useState(false)
@@ -30,48 +33,92 @@ function DoctorProfile() {
   useEffect(() => {
     if (!user || user.role !== 'doctor') {
       navigate('/login')
+      return
     }
+    loadDoctorProfile()
   }, [user, navigate])
 
-  useEffect(() => {
-    if (user) {
-      const doctor = findDoctor(user?.doctorId || user?.id)
-      const request = getDoctorProfileRequest(user?.doctorId || user?.id)
+  const loadDoctorProfile = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const result = await fetchDoctorProfile()
+      if (!result.ok) {
+        setError(result.error || 'Failed to load doctor profile')
+        setCurrentDoctor(null)
+        return
+      }
+      setCurrentDoctor(result.doctor)
+      const request = getDoctorProfileRequest(result.doctor?.id)
       setProfileRequest(request)
       
-      if (doctor) {
-        // Pre-fill form with pending values if request exists, otherwise live values
-        const baseValues = {
-          name: doctor.name || '',
-          specialization: doctor.specialization || '',
-          hospitalName: doctor.hospitalName || '',
-          experienceYears: doctor.experienceYears || '',
-          fee: doctor.fee || '',
-          receptionPhone: doctor.receptionPhone || '',
-          bio: doctor.bio || ''
-        }
-        
-        if (request && request.status === 'Pending' && request.changes) {
-          setFormData({
-            ...baseValues,
-            ...request.changes
-          })
-        } else {
-          setFormData(baseValues)
-        }
+      const baseValues = {
+        name: result.doctor?.name || '',
+        specialization: result.doctor?.specialization || '',
+        hospitalName: result.doctor?.hospitalName || '',
+        experienceYears: result.doctor?.experienceYears || '',
+        fee: result.doctor?.fee || '',
+        receptionPhone: result.doctor?.receptionPhone || '',
+        bio: result.doctor?.bio || ''
+      }
+      
+      if (request && request.status === 'Pending' && request.changes) {
+        setFormData({ ...baseValues, ...request.changes })
+      } else {
+        setFormData(baseValues)
       }
       
       if (request && request.status === 'Approved' && !showApprovedNote) {
         setShowApprovedNote(true)
         setTimeout(() => setShowApprovedNote(false), 4000)
       }
+    } catch (err) {
+      setError('Cannot reach the server. Is the backend running?')
+    } finally {
+      setLoading(false)
     }
-  }, [user, showApprovedNote])
+  }
 
   if (!user || user.role !== 'doctor') return null
 
-  const doctor = findDoctor(user?.doctorId || user?.id)
-  if (!doctor) {
+  if (loading) {
+    return (
+      <div className="flex min-h-screen bg-gray-50">
+        <Sidebar userRole="doctor" />
+        <main className="flex-1 p-6 pt-20 lg:pt-6 lg:p-8 mc-page-wrapper">
+          <PageHeader 
+            title="My Profile"
+            subtitle="View and manage your doctor profile"
+          />
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="animate-spin text-blue-600" size={32} />
+            <span className="ml-3 text-gray-600">Loading...</span>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  if (error && !currentDoctor) {
+    return (
+      <div className="flex min-h-screen bg-gray-50">
+        <Sidebar userRole="doctor" />
+        <main className="flex-1 p-6 pt-20 lg:pt-6 lg:p-8 mc-page-wrapper">
+          <PageHeader 
+            title="My Profile"
+            subtitle="View and manage your doctor profile"
+          />
+          <EmptyState 
+            icon={User}
+            title="Error loading profile"
+            description={error}
+          />
+        </main>
+      </div>
+    )
+  }
+
+  if (!currentDoctor) {
     return (
       <div className="flex min-h-screen bg-gray-50">
         <Sidebar userRole="doctor" />
@@ -154,17 +201,16 @@ function DoctorProfile() {
 
   const handleCancel = () => {
     setIsEditing(false)
-    const doctor = findDoctor(user?.doctorId || user?.id)
-    const request = getDoctorProfileRequest(user?.doctorId || user?.id)
-    if (doctor) {
+    const request = getDoctorProfileRequest(currentDoctor?.id)
+    if (currentDoctor) {
       const baseValues = {
-        name: doctor.name || '',
-        specialization: doctor.specialization || '',
-        hospitalName: doctor.hospitalName || '',
-        experienceYears: doctor.experienceYears || '',
-        fee: doctor.fee || '',
-        receptionPhone: doctor.receptionPhone || '',
-        bio: doctor.bio || ''
+        name: currentDoctor.name || '',
+        specialization: currentDoctor.specialization || '',
+        hospitalName: currentDoctor.hospitalName || '',
+        experienceYears: currentDoctor.experienceYears || '',
+        fee: currentDoctor.fee || '',
+        receptionPhone: currentDoctor.receptionPhone || '',
+        bio: currentDoctor.bio || ''
       }
       
       if (request && request.status === 'Pending' && request.changes) {
@@ -201,13 +247,13 @@ function DoctorProfile() {
       return oldStr !== newStr
     }
     
-    if (compareValues(doctor?.name, formData.name)) changes.name = formData.name
-    if (compareValues(doctor?.specialization, formData.specialization)) changes.specialization = formData.specialization
-    if (compareValues(doctor?.hospitalName, formData.hospitalName)) changes.hospitalName = formData.hospitalName
-    if (compareValues(doctor?.experienceYears, formData.experienceYears)) changes.experienceYears = Number(formData.experienceYears)
-    if (compareValues(doctor?.fee, formData.fee)) changes.fee = Number(formData.fee)
-    if (compareValues(doctor?.receptionPhone, formData.receptionPhone)) changes.receptionPhone = formatPhone(formData.receptionPhone)
-    if (compareValues(doctor?.bio, formData.bio)) changes.bio = formData.bio
+    if (compareValues(currentDoctor?.name, formData.name)) changes.name = formData.name
+    if (compareValues(currentDoctor?.specialization, formData.specialization)) changes.specialization = formData.specialization
+    if (compareValues(currentDoctor?.hospitalName, formData.hospitalName)) changes.hospitalName = formData.hospitalName
+    if (compareValues(currentDoctor?.experienceYears, formData.experienceYears)) changes.experienceYears = Number(formData.experienceYears)
+    if (compareValues(currentDoctor?.fee, formData.fee)) changes.fee = Number(formData.fee)
+    if (compareValues(currentDoctor?.receptionPhone, formData.receptionPhone)) changes.receptionPhone = formatPhone(formData.receptionPhone)
+    if (compareValues(currentDoctor?.bio, formData.bio)) changes.bio = formData.bio
 
     if (Object.keys(changes).length === 0) {
       showToast('No changes to save', 'warning')
@@ -260,7 +306,7 @@ function DoctorProfile() {
     const value = formData[key]
     const error = errors[key]
     // In read-only mode, always use live doctor values
-    const displayValue = isEditing ? value : doctor?.[key]
+    const displayValue = isEditing ? value : currentDoctor?.[key]
     const formattedDisplayValue = key === 'experienceYears' ? `${displayValue} years` : key === 'fee' ? `₹${displayValue}` : key === 'receptionPhone' ? formatPhone(displayValue) : displayValue
 
     if (isEditing) {
@@ -329,7 +375,7 @@ function DoctorProfile() {
                 <p className="font-medium mb-2">Requested changes:</p>
                 <ul className="list-disc list-inside space-y-1">
                   {Object.entries(profileRequest.changes).map(([key, value]) => {
-                    const oldValue = doctor?.[key]
+                    const oldValue = currentDoctor?.[key]
                     const formattedOld = formatChangeValue(key, oldValue)
                     const formattedNew = formatChangeValue(key, value)
                     return (
@@ -370,8 +416,8 @@ function DoctorProfile() {
                   <User className="text-blue-600" size={32} />
                 </div>
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-900">{doctor?.name || 'Doctor'}</h2>
-                  <p className="text-gray-600">{doctor?.specialization || 'Specialization'}</p>
+                  <h2 className="text-2xl font-bold text-gray-900">{currentDoctor?.name || 'Doctor'}</h2>
+                  <p className="text-gray-600">{currentDoctor?.specialization || 'Specialization'}</p>
                 </div>
               </div>
               {!isEditing && (
@@ -445,7 +491,7 @@ function DoctorProfile() {
                 </div>
                 <div className="p-4 bg-gray-50 rounded-lg">
                   <p className="text-xs text-gray-500 mb-1">About</p>
-                  <p className="text-sm text-gray-700">{doctor?.bio || 'No bio available.'}</p>
+                  <p className="text-sm text-gray-700">{currentDoctor?.bio || 'No bio available.'}</p>
                 </div>
               </>
             )}

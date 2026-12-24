@@ -17,6 +17,7 @@ const ROLES = [
 ]
 
 export function Home() {
+  const [loading, setLoading] = useState(false)
   return (
     <>
       <section className="ms-hero">
@@ -101,7 +102,7 @@ export function BookHospital() {
     return Object.keys(newErrors).length === 0
   }
   
-  const submit = (e) => { e.preventDefault(); if (!validate()) return; const r = applyAsDoctor({ ...f, plan }); if (r.error) return setErr(r.error); setDone(true) }
+  const submit = async (e) => { e.preventDefault(); if (!validate()) return; setLoading(true); setErr(''); try { const r = await applyAsDoctor({ ...f, plan }); if (!r.ok) return setErr(r.error); setDone(true) } catch (err) { setErr('Cannot reach the server. Is the backend running?') } finally { setLoading(false) } }
 
   return (
     <>
@@ -158,7 +159,7 @@ export function BookHospital() {
             <label>Create a password for login<input type="password" value={f.password} onChange={set('password')} />{errors.password && <span style={{ color: '#dc2626', fontSize: '0.8rem' }}>{errors.password}</span>}</label>
             {err && <p role="alert" style={{ color: '#b91c1c' }}>{err}</p>}
           </>}
-          <button className="ms-btn" disabled={!agree}>Submit application</button>
+          <button className="ms-btn" disabled={!agree || loading}>{loading ? 'Submitting...' : 'Submit application'}</button>
         </form>
       ))}
     </>

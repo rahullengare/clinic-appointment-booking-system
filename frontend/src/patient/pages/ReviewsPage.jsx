@@ -1,13 +1,66 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useState, useEffect } from 'react'
 import { Star } from 'lucide-react'
-import { findDoctor, getReviews, getAverageRating } from '../../services/store'
+import { findDoctor, getReviews, getAverageRating, fetchDoctors } from '../../services/store'
 
 export function ReviewsPage() {
     const { id } = useParams();
-    const doctor = findDoctor(Number(id));
     const navigate = useNavigate();
-    const reviews = doctor ? getReviews(doctor.id) : [];
-    const avgRating = doctor ? getAverageRating(doctor.id) : 0;
+    const [doctor, setDoctor] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [reviews, setReviews] = useState([]);
+    const [avgRating, setAvgRating] = useState(0);
+
+    useEffect(() => {
+        const loadDoctor = async () => {
+            setLoading(true);
+            setError('');
+            
+            // First try local find (for browser mode)
+            const localDoctor = findDoctor(id);
+            if (localDoctor) {
+                setDoctor(localDoctor);
+                setReviews(getReviews(localDoctor.id));
+                setAvgRating(getAverageRating(localDoctor.id));
+                setLoading(false);
+                return;
+            }
+
+            // If not found locally and in API mode, try fetching from backend
+            const USE_API = import.meta.env.VITE_USE_API === 'true';
+            if (USE_API) {
+                try {
+                    const result = await fetchDoctors();
+                    if (result.ok) {
+                        const backendDoctor = result.doctors.find(d => String(d.id) === String(id));
+                        if (backendDoctor) {
+                            setDoctor(backendDoctor);
+                            setReviews(getReviews(backendDoctor.id));
+                            setAvgRating(getAverageRating(backendDoctor.id));
+                        } else {
+                            // Doctor not found in backend - show no reviews instead of error
+                            setDoctor({ name: 'Doctor', specialization: '—' });
+                            setReviews([]);
+                            setAvgRating(0);
+                        }
+                    } else {
+                        setError(result.error || 'Failed to load doctors');
+                    }
+                } catch (err) {
+                    setError('Cannot reach the server. Is the backend running?');
+                }
+            } else {
+                // Browser mode but doctor not found - show no reviews
+                setDoctor({ name: 'Doctor', specialization: '—' });
+                setReviews([]);
+                setAvgRating(0);
+            }
+            setLoading(false);
+        };
+
+        loadDoctor();
+    }, [id]);
 
     const formatDate = (dateStr) => {
         if (!dateStr) return '';
@@ -15,10 +68,18 @@ export function ReviewsPage() {
         return `${day}-${month}-${year}`;
     };
 
-    if (!doctor) {
+    if (loading) {
         return (
             <div className="mc-page-wrapper">
-                <p>Doctor not found.</p>
+                <p>Loading...</p>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="mc-page-wrapper">
+                <p style={{ color: '#dc2626' }}>{error}</p>
                 <Link to="/doctors">Back to doctors</Link>
             </div>
         );

@@ -9,6 +9,7 @@ export default function AdminLogin() {
   const navigate = useNavigate()
   const [f, setF] = useState({ email: '', password: '' })
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
   const submitButtonRef = useRef(null)
   
   const adminAccount = getUsers().find(u => u.role === 'admin' && u.email === 'admin@medicare.in')
@@ -19,12 +20,23 @@ export default function AdminLogin() {
     setTimeout(() => submitButtonRef.current?.focus(), 0)
   }
   
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    const r = loginAdmin(f.email, f.password)
-    if (r.error) return setError(r.error)
-    login(r.user)
-    navigate('/admin/dashboard')
+    setLoading(true)
+    setError('')
+    try {
+      const r = await loginAdmin(f.email, f.password)
+      if (!r.ok) {
+        setError(r.error)
+        return
+      }
+      login(r.user)
+      navigate('/admin/dashboard')
+    } catch (err) {
+      setError('Cannot reach the server. Is the backend running?')
+    } finally {
+      setLoading(false)
+    }
   }
   const inp = 'w-full mt-1 px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500'
   return (
@@ -34,7 +46,7 @@ export default function AdminLogin() {
         {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
         <label className="block text-sm font-medium text-gray-700">Email<input type="email" required className={inp} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
         <label className="block text-sm font-medium text-gray-700">Password<input type="password" required className={inp} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
-        <button ref={submitButtonRef} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg">Login as admin</button>
+        <button ref={submitButtonRef} disabled={loading} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg">{loading ? 'Signing in...' : 'Login as admin'}</button>
         <p className="text-xs text-gray-500 font-medium text-center" style={{ marginTop: '1rem' }}>Click an account to fill the form</p>
         {adminAccount && (
           <button
