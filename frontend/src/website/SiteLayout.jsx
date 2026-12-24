@@ -3,12 +3,12 @@ import { useUser } from '../shared/context/UserContext'
 
 import './website.css'
 
-const HOME = { patient: '/doctors', doctor: '/doctor/dashboard', admin: '/admin/dashboard' }
+const HOME = { patient: '/patient/appointments', doctor: '/doctor/dashboard', admin: '/admin/dashboard' }
 
 export default function SiteLayout({ appts, book, reschedule, cancel }) {
   const { user, login, logout } = useUser()
   return (
-    <div className="mc-app">
+    <div className="mc-app ms-shell">
       <header className="ms-nav">
         <Link to="/" className="logo">MediCare+</Link>
         <nav>
@@ -16,7 +16,7 @@ export default function SiteLayout({ appts, book, reschedule, cancel }) {
           <NavLink to="/about">About</NavLink>
           {!user && <NavLink to="/book-hospital">For Doctors</NavLink>}
           <NavLink to="/contact">Contact us</NavLink>
-          <NavLink to="/doctors">Find Doctors</NavLink>
+          <NavLink to={user?.role === 'patient' ? '/patient/doctors' : '/doctors'}>Find Doctors</NavLink>
           {user?.role === 'patient' && <NavLink to="/patient/appointments">My Appointments</NavLink>}
           {user && user.role !== 'patient' && <NavLink to={HOME[user.role]}>Dashboard</NavLink>}
           {user ? <button className="btn btn-outline" onClick={logout}>Logout ({user.name})</button> : <><NavLink to="/login">Login</NavLink><NavLink to="/register">Sign up</NavLink></>}
@@ -25,7 +25,6 @@ export default function SiteLayout({ appts, book, reschedule, cancel }) {
       <main className="ms-main">
         <Outlet context={{ login, user, appts, book, reschedule, cancel }} />
       </main>
-      <footer className="ms-foot">© 2026 MediCare+ · Weintern Team 5 · <Link to="/admin/login">Admin login</Link></footer>
     </div>
   )
 }

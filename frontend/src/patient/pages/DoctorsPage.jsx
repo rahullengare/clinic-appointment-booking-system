@@ -20,101 +20,101 @@ const weekdayOf = (dateStr) => {
     return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long' });
 };
 
-export function DoctorsPage({ user, onBook, patientAppointments = [] }) {
+export function DoctorsPage({ user, onBook, existingAppointments = [], patientAppointments = [] }) {
     const { showToast } = useToast()
-    const [search, setSearch] = useState('');
-    const [spec, setSpec] = useState('');
-    const [date, setDate] = useState('');
-    const [minExp, setMinExp] = useState('');
-    const [maxFee, setMaxFee] = useState('');
-    const [minRating, setMinRating] = useState('');
-    const [sort, setSort] = useState('name');
-    const [selectedDoc, setSelectedDoc] = useState(null);
-    const [doctors, setDoctors] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const navigate = useNavigate();
+    const [search, setSearch] = useState('')
+    const [spec, setSpec] = useState('')
+    const [date, setDate] = useState('')
+    const [minExp, setMinExp] = useState('')
+    const [maxFee, setMaxFee] = useState('')
+    const [minRating, setMinRating] = useState('')
+    const [sort, setSort] = useState('name')
+    const [selectedDoc, setSelectedDoc] = useState(null)
+    const [doctors, setDoctors] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
+    const navigate = useNavigate()
 
     useEffect(() => {
-        loadDoctors();
-    }, []);
+        loadDoctors()
+    }, [])
 
     const loadDoctors = async () => {
-        setLoading(true);
-        setError('');
+        setLoading(true)
+        setError('')
         try {
-            const result = await fetchDoctors();
+            const result = await fetchDoctors()
             if (!result.ok) {
-                setError(result.error || 'Failed to load doctors');
-                setDoctors([]);
+                setError(result.error || 'Failed to load doctors')
+                setDoctors([])
             } else {
-                setDoctors(result.doctors);
+                setDoctors(result.doctors)
             }
         } catch (err) {
-            setError('Cannot reach the server. Is the backend running?');
-            setDoctors([]);
+            setError('Cannot reach the server. Is the backend running?')
+            setDoctors([])
         } finally {
-            setLoading(false);
+            setLoading(false)
         }
     }
 
     // Average rating per doctor (reviews live in localStorage in both modes)
     const ratings = useMemo(() => {
-        const map = {};
-        doctors.forEach((d) => { map[d.id] = Number(getAverageRating(d.id)) || 0; });
-        return map;
-    }, [doctors]);
+        const map = {}
+        doctors.forEach((d) => { map[d.id] = Number(getAverageRating(d.id)) || 0 })
+        return map
+    }, [doctors])
 
     // Derive specializations from loaded doctors so no real spec is hidden
     const specs = useMemo(() =>
         [...new Set(doctors.map((d) => d.specialization).filter(Boolean))].sort(),
         [doctors]
-    );
+    )
 
-    const hasFilters = search !== '' || spec !== '' || date !== '' || minExp !== '' || maxFee !== '' || minRating !== '';
+    const hasFilters = search !== '' || spec !== '' || date !== '' || minExp !== '' || maxFee !== '' || minRating !== ''
 
     const clearFilters = () => {
-        setSearch(''); setSpec(''); setDate(''); setMinExp(''); setMaxFee(''); setMinRating('');
-    };
+        setSearch(''); setSpec(''); setDate(''); setMinExp(''); setMaxFee(''); setMinRating('')
+    }
 
     const filtered = doctors.filter((d) => {
-        const q = search.trim().toLowerCase();
+        const q = search.trim().toLowerCase()
         if (q) {
-            const haystack = [d.name, d.hospitalName, d.specialization].filter(Boolean).join(' ').toLowerCase();
-            if (!haystack.includes(q)) return false;
+            const haystack = [d.name, d.hospitalName, d.specialization].filter(Boolean).join(' ').toLowerCase()
+            if (!haystack.includes(q)) return false
         }
-        if (spec !== '' && d.specialization !== spec) return false;
-        if (date !== '' && !(d.weeklyAvailability || []).some((a) => a.day === weekdayOf(date))) return false;
-        if (minExp !== '' && !(Number(d.experienceYears) >= Number(minExp))) return false;
-        if (maxFee !== '' && !(Number(d.fee) <= Number(maxFee))) return false;
-        if (minRating !== '' && !(ratings[d.id] >= Number(minRating))) return false;
-        return true;
-    });
+        if (spec !== '' && d.specialization !== spec) return false
+        if (date !== '' && !(d.weeklyAvailability || []).some((a) => a.day === weekdayOf(date))) return false
+        if (minExp !== '' && !(Number(d.experienceYears) >= Number(minExp))) return false
+        if (maxFee !== '' && !(Number(d.fee) <= Number(maxFee))) return false
+        if (minRating !== '' && !(ratings[d.id] >= Number(minRating))) return false
+        return true
+    })
 
     const sortedDoctors = [...filtered].sort((a, b) => {
-        const byName = () => a.name.localeCompare(b.name);
+        const byName = () => a.name.localeCompare(b.name)
         switch (sort) {
-            case 'fee_asc': return (Number(a.fee) || 0) - (Number(b.fee) || 0) || byName();
-            case 'fee_desc': return (Number(b.fee) || 0) - (Number(a.fee) || 0) || byName();
-            case 'experience': return (Number(b.experienceYears) || 0) - (Number(a.experienceYears) || 0) || byName();
-            case 'rating': return (ratings[b.id] || 0) - (ratings[a.id] || 0) || byName();
+            case 'fee_asc': return (Number(a.fee) || 0) - (Number(b.fee) || 0) || byName()
+            case 'fee_desc': return (Number(b.fee) || 0) - (Number(a.fee) || 0) || byName()
+            case 'experience': return (Number(b.experienceYears) || 0) - (Number(a.experienceYears) || 0) || byName()
+            case 'rating': return (ratings[b.id] || 0) - (ratings[a.id] || 0) || byName()
             case 'name':
-            default: return byName();
+            default: return byName()
         }
-    });
+    })
 
     // Find active appointment using same logic as AppointmentsPage
-    const sorted = [...patientAppointments].sort((a, b) => startMs(a) - startMs(b));
-    const active = sorted.filter((a) => !isHistory(a));
-    const activeAppt = active.length > 0 ? active[0] : null;
+    const sorted = [...patientAppointments].sort((a, b) => startMs(a) - startMs(b))
+    const active = sorted.filter((a) => !isHistory(a))
+    const activeAppt = active.length > 0 ? active[0] : null
 
     const openModal = (doc) => {
         if (!user || user.role !== 'patient') {
             showToast('Please login as a patient to book a slot.', 'warning')
-            return navigate('/login');
+            return navigate('/login')
         }
-        setSelectedDoc(doc);
-    };
+        setSelectedDoc(doc)
+    }
 
     return (
         <div className="mc-page-wrapper">
@@ -132,22 +132,28 @@ export function DoctorsPage({ user, onBook, patientAppointments = [] }) {
             {!loading && (
                 <>
                 {activeAppt && (() => {
-                    const [year, month, day] = activeAppt.date.split('-');
-                    const [h, m] = activeAppt.slotStart.split(':');
-                    const period = h >= 12 ? 'PM' : 'AM';
-                    const hour = h % 12 || 12;
-                    const timeStr = `${hour}:${String(m).padStart(2, '0')} ${period}`;
-                    const dateStr = `${day}-${month}-${year}`;
+                    const [year, month, day] = activeAppt.date.split('-')
+                    const [h, m] = activeAppt.slotStart.split(':')
+                    const period = h >= 12 ? 'PM' : 'AM'
+                    const hour = h % 12 || 12
+                    const timeStr = `${hour}:${String(m).padStart(2, '0')} ${period}`
+                    const dateStr = `${day}-${month}-${year}`
                     return (
                         <div className="card" role="status" style={{ borderLeft: '4px solid #2563eb', marginBottom: '1rem' }}>
                             You have an appointment on <b>{dateStr}</b> at <b>{timeStr}</b>. You can book another one 90 minutes after this appointment.{' '}
                             <span onClick={() => navigate('/patient/appointments')} style={{ textDecoration: 'underline', cursor: 'pointer' }}>View appointments</span>
                         </div>
-                    );
+                    )
                 })()}
+
                 <h2 style={{ marginBottom: '1rem' }}>Find Doctors & Book Slot</h2>
+
                 <div className="filters">
-                    <input placeholder="Search by doctor name, hospital or specialization..." value={search} onChange={(e) => setSearch(e.target.value)} />
+                    <input
+                        placeholder="Search by doctor name, hospital or specialization..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
                 </div>
                 <div className="filter-grid">
                     <select value={spec} onChange={(e) => setSpec(e.target.value)}>
@@ -180,9 +186,14 @@ export function DoctorsPage({ user, onBook, patientAppointments = [] }) {
                         </p>
                     </div>
                 )}
+
                 <div className="grid">
                     {sortedDoctors.map((doc) => {
-                        const hasAvailability = doc.weeklyAvailability && doc.weeklyAvailability.length > 0;
+                        const hasAvailability = doc.weeklyAvailability && doc.weeklyAvailability.length > 0
+                        const reviewsPath = user?.role === 'patient'
+                            ? `/patient/doctors/${doc.id}/reviews`
+                            : `/doctors/${doc.id}/reviews`
+
                         return (
                             <div key={doc.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                                 <span className="tag">{doc.specialization}</span>
@@ -208,18 +219,35 @@ export function DoctorsPage({ user, onBook, patientAppointments = [] }) {
                                 )}
                                 <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto' }}>
                                     {hasAvailability ? (
-                                        activeAppt ? (
-                                            <button className="btn btn-full" disabled style={{ backgroundColor: '#e5e7eb', color: '#9ca3af', cursor: 'not-allowed', flex: 1 }}>Book Appointment</button>
-                                        ) : (
-                                            <button className="btn btn-full" style={{ backgroundColor: '#14b8a6', flex: 1 }} onClick={() => openModal(doc)}>Book Appointment</button>
-                                        )
+                                        <button
+                                            type="button"
+                                            className="btn btn-full"
+                                            style={{ backgroundColor: '#14b8a6', flex: 1 }}
+                                            onClick={() => openModal(doc)}
+                                        >
+                                            Book Appointment
+                                        </button>
                                     ) : (
-                                        <button className="btn btn-full" disabled style={{ backgroundColor: '#e5e7eb', color: '#9ca3af', cursor: 'not-allowed', flex: 1 }}>Book Appointment</button>
+                                        <button
+                                            type="button"
+                                            className="btn btn-full"
+                                            disabled
+                                            style={{ backgroundColor: '#e5e7eb', color: '#9ca3af', cursor: 'not-allowed', flex: 1 }}
+                                        >
+                                            Not accepting bookings
+                                        </button>
                                     )}
-                                    <button className="btn" style={{ backgroundColor: '#dcfce7', color: '#166534', border: '1px solid #bbf7d0' }} onClick={() => navigate(`/doctors/${doc.id}/reviews`)}>Reviews</button>
+                                    <button
+                                        type="button"
+                                        className="btn"
+                                        style={{ backgroundColor: '#dcfce7', color: '#166534', border: '1px solid #bbf7d0' }}
+                                        onClick={() => navigate(reviewsPath)}
+                                    >
+                                        Reviews
+                                    </button>
                                 </div>
                             </div>
-                        );
+                        )
                     })}
                 </div>
                 </>
@@ -228,17 +256,17 @@ export function DoctorsPage({ user, onBook, patientAppointments = [] }) {
                 <SlotModal
                     title="Book Appointment"
                     doctor={selectedDoc}
-                    existingAppointments={patientAppointments}
+                    existingAppointments={existingAppointments}
                     onClose={() => setSelectedDoc(null)}
                     onSave={async (date, slot, reason) => {
-                        const err = await onBook(selectedDoc, date, slot, reason);
-                        if (err) return err;
-                        setSelectedDoc(null);
-                        navigate('/patient/appointments');
-                        return null;
+                        const err = await onBook(selectedDoc, date, slot, reason)
+                        if (err) return err
+                        setSelectedDoc(null)
+                        navigate('/patient/appointments')
+                        return null
                     }}
                 />
             )}
         </div>
-    );
+    )
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { Users, Clock, Star, FileText } from 'lucide-react'
 import { applyAsDoctor } from '../services/store'
 import { SPECS } from '../shared/constants'
 
@@ -14,6 +15,7 @@ const WHY = [
   ['Build your reputation', 'Collect reviews and ratings to earn trust.'],
   ['Digital prescriptions', 'Issue digital prescriptions with QR verification.'],
 ]
+const WHY_ICONS = [Users, Clock, Star, FileText]
 const RULES = ['Valid medical degree (MBBS, BDS, BAMS, BHMS or equivalent)', 'Current registration with the National Medical Commission (NMC) or a State Medical Council', 'Minimum 1 year of clinical experience', 'Professional liability insurance (recommended)', 'Clean professional record with no disciplinary actions']
 const empty = { type: 'Individual doctor', name: '', org: '', email: '', phone: '', city: '', regNo: '', specialization: SPECS[0], experienceYears: '', fee: '', password: '', receptionPhone: '' }
 
@@ -61,10 +63,13 @@ export function BookHospital() {
       {tab === 'Overview' && (
         <>
           <h2 className="ms-h ms-c">Why join MediCare+?</h2>
-          <div className="ms-grid4">{WHY.map(([t, d]) => <div className="ms-card" key={t}><h3>{t}</h3><p>{d}</p></div>)}</div>
-          <div className="ms-card ms-narrow"><h3>Eligibility requirements</h3>
-            <ul className="ms-check">{RULES.map((r) => <li key={r}>{r}</li>)}</ul></div>
-          <div className="ms-c"><button className="ms-btn" onClick={() => setTab('Plans')}>View pricing plans</button></div>
+          <div className="ms-grid4">{WHY.map(([t, d], i) => { const I = WHY_ICONS[i]; return <div className="ms-card ms-feat" key={t}><span className="ms-ico"><I size={22} /></span><h3>{t}</h3><p>{d}</p></div> })}</div>
+          <div className="ms-two ms-top">
+            <div className="ms-card"><h3>Eligibility requirements</h3><ul className="ms-check">{RULES.map((r) => <li key={r}>{r}</li>)}</ul></div>
+            <div className="ms-card"><h3>How applying works</h3>
+              <ol className="ms-mini"><li><b>1</b>Choose a plan that fits your practice.</li><li><b>2</b>Accept the terms and submit your details.</li><li><b>3</b>An admin reviews it. Once approved, you log in and add your slots.</li></ol>
+              <button className="ms-btn" onClick={() => setTab('Plans')}>View pricing plans</button></div>
+          </div>
         </>
       )}
       {tab === 'Plans' && (
@@ -82,16 +87,16 @@ export function BookHospital() {
         </>
       )}
       {tab === 'Apply' && (done ? (
-        <div className="ms-card ms-narrow ms-c" style={{ backgroundColor: '#dcfce7', borderColor: '#86efac' }}><h3 style={{ color: '#166534' }}>Application sent</h3>
-          <p style={{ color: '#15803d' }}>You can log in once the admin approves it.</p>
+        <div className="ms-card ms-narrow ms-c" style={{ backgroundColor: '#eff6ff', borderColor: '#93c5fd' }}><h3 style={{ color: '#1e3a8a' }}>Application sent</h3>
+          <p style={{ color: '#1d4ed8' }}>You can log in once the admin approves it.</p>
           <Link to="/login" className="ms-btn">Back to Login</Link></div>
       ) : (
-        <form className="ms-card ms-narrow" noValidate onSubmit={submit}>
+        <div className="ms-apply"><form className="ms-card" noValidate onSubmit={submit}>
           <h3>Apply: {plan} plan</h3>
           <p className="ms-muted">Review the terms, then fill in your details. <button type="button" className="ms-link" onClick={() => setTab('Plans')}>Change plan</button></p>
           <div className="ms-terms"><b>1. Professional standards</b><p>You agree to keep the highest standards of medical professionalism and to give accurate information about your qualifications, experience and registration.</p><b>2. Patient care</b><p>You commit to providing quality care to all patients without discrimination.</p></div>
           <label className="ms-ck"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I have read and agree to the Terms and Conditions, and all information I provide is accurate.</label>
-          {agree && <>
+          {agree && <div className="ms-fgrid">
             <label>Applying as<select value={f.type} onChange={set('type')}><option>Individual doctor</option><option>Multi-specialty hospital</option></select></label>
             <label>Your name<input value={f.name} onChange={set('name')} />{errors.name && <span style={{ color: '#dc2626', fontSize: '0.8rem' }}>{errors.name}</span>}</label>
             <label>Hospital / clinic name<input value={f.org} onChange={set('org')} />{errors.org && <span style={{ color: '#dc2626', fontSize: '0.8rem' }}>{errors.org}</span>}</label>
@@ -104,10 +109,13 @@ export function BookHospital() {
             <label>Experience (years)<input type="number" min="0" value={f.experienceYears} onChange={set('experienceYears')} />{errors.experienceYears && <span style={{ color: '#dc2626', fontSize: '0.8rem' }}>{errors.experienceYears}</span>}</label>
             <label>Consultation fee (₹)<input type="number" min="0" value={f.fee} onChange={set('fee')} />{errors.fee && <span style={{ color: '#dc2626', fontSize: '0.8rem' }}>{errors.fee}</span>}</label>
             <label>Create a password for login<input type="password" value={f.password} onChange={set('password')} />{errors.password && <span style={{ color: '#dc2626', fontSize: '0.8rem' }}>{errors.password}</span>}</label>
-            {err && <p role="alert" style={{ color: '#b91c1c' }}>{err}</p>}
-          </>}
+            {err && <p role="alert" className="ms-full" style={{ color: '#b91c1c' }}>{err}</p>}
+          </div>}
           <button className="ms-btn" disabled={!agree || loading}>{loading ? 'Submitting...' : 'Submit application'}</button>
         </form>
+        <aside className="ms-card ms-aside"><span className="ms-pill">Your plan</span><h3>{plan}</h3>
+          <div className="ms-price">₹{PLANS.find((x) => x.id === plan)?.price}<small>/month</small></div>
+          <ul className="ms-check">{PLANS.find((x) => x.id === plan)?.f.map((x) => <li key={x}>{x}</li>)}</ul></aside></div>
       ))}
     </>
   )

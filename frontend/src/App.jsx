@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { UserProvider, useUser } from './shared/context/UserContext'
 import { useToast } from './shared/components/ToastProvider'
 import { AuthPage } from './auth/AuthPage'
+import PatientLayout from './patient/PatientLayout'
 import { DoctorsPage } from './patient/pages/DoctorsPage'
 import { AppointmentsPage } from './patient/pages/AppointmentsPage'
 import { ReviewsPage } from './patient/pages/ReviewsPage'
@@ -25,9 +26,8 @@ import './styles/app.css'
 function Routed() {
   const { user, login } = useUser()
   const { showToast } = useToast()
-  const [appts, setAppts] = useState([])
+  const [appts, setAppts] = useState(() => getClinicAppointments().filter((a) => a.patientEmail === user?.email))
   const [loading, setLoading] = useState(false)
-  
   useEffect(() => {
     const loadAppointments = async () => {
       if (!user?.email) return
@@ -57,7 +57,7 @@ function Routed() {
     window.addEventListener('storage', handleStorageChange)
     return () => window.removeEventListener('storage', handleStorageChange)
   }, [user?.email])
-  
+
   const allAppointments = getClinicAppointments()
   const USE_API = import.meta.env.VITE_USE_API === 'true'
 
@@ -183,20 +183,57 @@ function Routed() {
 
   return (
     <Routes>
+      {/* Public website routes */}
       <Route element={<SiteLayout appts={appts} book={book} reschedule={reschedule} cancel={cancel} />}>
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<About />} />
-        <Route path="/book-hospital" element={user ? <Navigate to="/doctors" /> : <BookHospital />} />
+        <Route path="/book-hospital" element={user ? <Navigate to={user.role === 'patient' ? '/patient/doctors' : '/doctors'} /> : <BookHospital />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/login" element={<AuthPage mode="login" onLogin={login} />} />
         <Route path="/register" element={<AuthPage mode="register" onLogin={login} />} />
-        <Route path="/doctors" element={<DoctorsPage user={user} onBook={book} patientAppointments={appts} />} />
-        <Route path="/doctors/:id/reviews" element={<ReviewsPage />} />
-        <Route path="/patient/appointments" element={user ? <AppointmentsPage list={appts} onReschedule={reschedule} onCancel={cancel} existingAppointments={appts} /> : <Navigate to="/login" />} />
+        <Route
+          path="/doctors"
+          element={
+            user?.role === 'patient'
+              ? <Navigate to="/patient/doctors" replace />
+              : <DoctorsPage user={user} onBook={book} existingAppointments={allAppointments} patientAppointments={appts} />
+          }
+        />
+        <Route
+          path="/doctors/:id/reviews"
+          element={
+            user?.role === 'patient'
+              ? <Navigate to="reviews" replace />
+              : <ReviewsPage />
+          }
+        />
       </Route>
+
+      {/* Patient vertical-sidebar portal */}
+      <Route
+        element={
+          user?.role === 'patient'
+            ? <PatientLayout appts={appts} book={book} reschedule={reschedule} cancel={cancel} />
+            : <Navigate to="/login" replace />
+        }
+      >
+        <Route
+          path="/patient/appointments"
+          element={<AppointmentsPage list={appts} onReschedule={reschedule} onCancel={cancel} existingAppointments={allAppointments} />}
+        />
+        <Route
+          path="/patient/doctors"
+          element={<DoctorsPage user={user} onBook={book} existingAppointments={allAppointments} patientAppointments={appts} />}
+        />
+        <Route path="/patient/doctors/:id/reviews" element={<ReviewsPage />} />
+      </Route>
+
+      {/* Doctor routes */}
       <Route path="/doctor/dashboard" element={user && user.role === 'doctor' ? <DoctorDashboard /> : <Navigate to="/login" />} />
       <Route path="/doctor/availability" element={user && user.role === 'doctor' ? <Availability /> : <Navigate to="/login" />} />
       <Route path="/doctor/profile" element={user && user.role === 'doctor' ? <DoctorProfile /> : <Navigate to="/login" />} />
+
+      {/* Admin routes */}
       <Route path="/admin/login" element={<AdminLogin />} />
       <Route path="/admin/dashboard" element={<AdminPanel />} />
       <Route path="/admin/overview" element={<AdminDashboard />} />
