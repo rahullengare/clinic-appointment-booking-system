@@ -43,9 +43,46 @@ function DoctorDashboard() {
     localStorage.setItem('clinicAppointments', JSON.stringify(appointmentsList))
   }, [appointmentsList])
 
+  const currentDoctor = findDoctor(user?.doctorId || user?.id)
+  const doctorId = currentDoctor?.id
+
+  const dayAppointments = useMemo(() => {
+    if (!doctorId) return []
+    const filtered = appointmentsList
+      .filter(apt => apt.doctorId === doctorId && apt.date === selectedDate)
+    if (statusFilter !== 'All') {
+      return filtered.filter(apt => apt.status === statusFilter).sort((a, b) => a.slotStart.localeCompare(b.slotStart))
+    }
+    return filtered.sort((a, b) => a.slotStart.localeCompare(b.slotStart))
+  }, [appointmentsList, selectedDate, doctorId, statusFilter])
+
+  const weekDates = useMemo(() => {
+    if (!doctorId) return []
+    const dates = []
+    const today = new Date()
+    const startOfWeek = new Date(today)
+    startOfWeek.setDate(today.getDate() - today.getDay() + (weekOffset * 7))
+
+    for (let i = 0; i < 7; i++) {
+      const date = new Date(startOfWeek)
+      date.setDate(startOfWeek.getDate() + i)
+      const dateStr = date.toISOString().split('T')[0]
+      const count = appointmentsList.filter(
+        apt => String(apt.doctorId) === String(doctorId) && apt.date === dateStr
+      ).length
+      dates.push({
+        date: dateStr,
+        day: date.toLocaleDateString('en-US', { weekday: 'short' }),
+        dateNum: date.getDate(),
+        count,
+        countLabel: count === 1 ? '1 appt' : `${count} appts`
+      })
+    }
+    return dates
+  }, [appointmentsList, doctorId, weekOffset])
+
   if (!user || user.role !== 'doctor') return null
 
-  const currentDoctor = findDoctor(user?.doctorId || user?.id)
   if (!currentDoctor) {
     return (
       <div className="flex min-h-screen bg-gray-50">
@@ -64,39 +101,6 @@ function DoctorDashboard() {
       </div>
     )
   }
-
-  const dayAppointments = useMemo(() => {
-    const filtered = appointmentsList
-      .filter(apt => apt.doctorId === currentDoctor.id && apt.date === selectedDate)
-    if (statusFilter !== 'All') {
-      return filtered.filter(apt => apt.status === statusFilter).sort((a, b) => a.slotStart.localeCompare(b.slotStart))
-    }
-    return filtered.sort((a, b) => a.slotStart.localeCompare(b.slotStart))
-  }, [appointmentsList, selectedDate, currentDoctor.id, statusFilter])
-
-  const weekDates = useMemo(() => {
-    const dates = []
-    const today = new Date()
-    const startOfWeek = new Date(today)
-    startOfWeek.setDate(today.getDate() - today.getDay() + (weekOffset * 7))
-
-    for (let i = 0; i < 7; i++) {
-      const date = new Date(startOfWeek)
-      date.setDate(startOfWeek.getDate() + i)
-      const dateStr = date.toISOString().split('T')[0]
-      const count = appointmentsList.filter(
-        apt => String(apt.doctorId) === String(currentDoctor.id) && apt.date === dateStr
-      ).length
-      dates.push({
-        date: dateStr,
-        day: date.toLocaleDateString('en-US', { weekday: 'short' }),
-        dateNum: date.getDate(),
-        count,
-        countLabel: count === 1 ? '1 appt' : `${count} appts`
-      })
-    }
-    return dates
-  }, [appointmentsList, currentDoctor.id, weekOffset])
 
   const stats = {
     total: dayAppointments.length,

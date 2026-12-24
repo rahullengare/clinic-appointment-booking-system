@@ -6,6 +6,7 @@ import { registerUser, loginUser, getUsers } from '../services/store'
 export function AuthPage({ mode, onLogin }) {
     const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' });
     const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
     const isRegister = mode === 'register';
     const submitButtonRef = React.useRef(null);
@@ -23,7 +24,7 @@ export function AuthPage({ mode, onLogin }) {
         setTimeout(() => submitButtonRef.current?.focus(), 0);
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         if (isRegister) {
             const phoneDigits = form.phone.replace(/\D/g, '');
@@ -31,11 +32,21 @@ export function AuthPage({ mode, onLogin }) {
                 return setError('Phone number must be 10 digits.');
             }
         }
-        const res = isRegister ? registerUser(form) : loginUser(form.email, form.password);
-        if (res.error) return setError(res.error);
+        setLoading(true);
         setError('');
-        onLogin(res.user);
-        navigate(res.user.role === 'doctor' ? '/doctor/dashboard' : '/doctors');
+        try {
+            const res = isRegister ? await registerUser(form) : await loginUser(form.email, form.password);
+            if (!res.ok) {
+                setError(res.error);
+                return;
+            }
+            onLogin(res.user);
+            navigate(res.user.role === 'doctor' ? '/doctor/dashboard' : '/doctors');
+        } catch (err) {
+            setError('Cannot reach the server. Is the backend running?');
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -47,7 +58,7 @@ export function AuthPage({ mode, onLogin }) {
                 <div className="form-group"><label>Email</label><input type="email" required value={form.email} onChange={set('email')} placeholder="rahul@example.com" /></div>
                 {isRegister && <div className="form-group"><label>Phone</label><input type="tel" required value={form.phone} onChange={set('phone')} placeholder="9876543210" /></div>}
                 <div className="form-group"><label>Password</label><input type="password" required minLength={6} value={form.password} onChange={set('password')} placeholder="••••••••" /></div>
-                <button type="submit" ref={submitButtonRef} className="btn btn-full">{isRegister ? 'Sign up' : 'Login'}</button>
+                <button type="submit" ref={submitButtonRef} className="btn btn-full" disabled={loading}>{loading ? (isRegister ? 'Signing up...' : 'Signing in...') : (isRegister ? 'Sign up' : 'Login')}</button>
             </form>
             <p className="muted" style={{ marginTop: '1rem', textAlign: 'center' }}>
                 {isRegister ? <>Already registered? <Link to="/login">Login</Link></> : <>New patient? <Link to="/register">Sign up</Link></>}

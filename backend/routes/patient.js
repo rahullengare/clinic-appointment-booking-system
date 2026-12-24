@@ -11,9 +11,41 @@ r.get('/doctors', async (req, res) => {
   if (req.query.q) q.name = new RegExp(req.query.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
   res.json(await Doctor.find(q).sort({ name: 1 }))
 })
-r.get('/doctors/:id/slots', async (req, res) => { // slots already taken on a date
-  const taken = await Appointment.find({ doctorId: req.params.id, date: req.query.date, status: { $ne: 'Cancelled' } }).select('slotStart')
-  res.json({ taken: taken.map((a) => a.slotStart) })
+r.get('/doctors/:id/slots', async (req, res) => { // slots available for a patient on a date
+  const { date, patientId, ignoreId } = req.query
+  if (!date) return res.status(400).json({ message: 'Date is required' })
+
+  // Slots already taken by anyone for this doctor on this date
+  const taken = await Appointment.find({ doctorId: req.params.id, date, status: { $ne: 'Cancelled' } }).select('slotStart')
+  const takenSlots = new Set(taken.map((a) => a.slotStart))
+
+  // If patientId provided, check if patient has any active appointment (same logic as booking route)
+  // One active appointment per patient (any doctor) until 1h30 after it starts
+  let blockedSlots = []
+  let hasActiveAppointment = false
+  if (patientId) {
+    const activeAppt = await activeFor(patientId, ignoreId)
+    if (activeAppt) {
+      hasActiveAppointment = true
+      // If the active appointment is on the same date, block slots within 90 minutes
+      if (activeAppt.date === date) {
+        const [h, m] = activeAppt.slotStart.split(':').map(Number)
+        const apptMinutes = h * 60 + m
+        // Block slots 90 minutes before and after
+        for (let offset = -90; offset <= 90; offset += 30) {
+          const slotMinutes = apptMinutes + offset
+          if (slotMinutes >= 0 && slotMinutes < 24 * 60) {
+            const slotH = Math.floor(slotMinutes / 60)
+            const slotM = slotMinutes % 60
+            const slotStr = `${String(slotH).padStart(2, '0')}:${String(slotM).padStart(2, '0')}`
+            blockedSlots.push(slotStr)
+          }
+        }
+      }
+    }
+  }
+
+  res.json({ taken: Array.from(takenSlots), blocked: [...new Set(blockedSlots)], hasActiveAppointment })
 })
 
 // One active appointment per patient (any doctor) until 1h30 after it starts.
@@ -36,7 +68,7 @@ r.post('/appointments', auth('patient'), async (req, res) => {
   } catch (e) { if (e.code === 11000) return res.status(409).json({ code: 'SLOT_TAKEN', message: 'That slot is already booked. Please pick another time.' }); throw e }
 })
 r.get('/appointments/mine', auth('patient'), async (req, res) => {
-  const list = await Appointment.find({ patientId: req.user.id }).populate('doctorId', 'name specialization fee').sort({ date: 1, slotStart: 1 })
+  const list = await Appointment.find({ patientId: req.user.id }).populate('doctorId', 'name specialization fee weeklyAvailability').sort({ date: 1, slotStart: 1 })
   res.json(list)
 })
 r.patch('/appointments/:id/cancel', auth('patient'), async (req, res) => {

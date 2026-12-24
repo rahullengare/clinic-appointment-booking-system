@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { findDoctor } from '../../services/store'
+import { findDoctor, fetchDoctorProfile, fetchDoctorAppointments, updateAppointmentStatus } from '../../services/store'
 import { useUser } from '../../shared/context/UserContext'
 import { doctors, appointments } from '../../services/mockData'
 import Sidebar from '../../shared/components/Sidebar'
@@ -10,7 +10,7 @@ import StatusBadge from '../../shared/components/StatusBadge'
 import EmptyState from '../../shared/components/EmptyState'
 import Toast from '../../shared/components/Toast'
 import Button from '../../shared/components/Button'
-import { Calendar, CalendarDays, Clock, CheckCircle, XCircle, User, ChevronLeft, ChevronRight, Phone, Mail, Ban } from 'lucide-react'
+import { Calendar, CalendarDays, Clock, CheckCircle, XCircle, User, ChevronLeft, ChevronRight, Phone, Mail, Ban, Loader2 } from 'lucide-react'
 
 function DoctorDashboard() {
   const navigate = useNavigate()
@@ -19,33 +19,124 @@ function DoctorDashboard() {
   const [weekOffset, setWeekOffset] = useState(0)
   const [statusFilter, setStatusFilter] = useState('All')
   const [toast, setToast] = useState(null)
-  const [appointmentsList, setAppointmentsList] = useState(() => {
-    const saved = localStorage.getItem('clinicAppointments')
-    const version = localStorage.getItem('clinicDataVersion')
-    if (saved && version === 'v4') {
-      try {
-        return JSON.parse(saved)
-      } catch {
-        return appointments
-      }
-    }
-    return appointments
-  })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [currentDoctor, setCurrentDoctor] = useState(null)
+  const [appointmentsList, setAppointmentsList] = useState([])
 
   useEffect(() => {
     if (!user || user.role !== 'doctor') {
       navigate('/login')
+      return
     }
+    loadDoctorData()
   }, [user, navigate])
 
-  useEffect(() => {
-    localStorage.setItem('clinicDataVersion', 'v4')
-    localStorage.setItem('clinicAppointments', JSON.stringify(appointmentsList))
-  }, [appointmentsList])
+  const loadDoctorData = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const [profileResult, appointmentsResult] = await Promise.all([
+        fetchDoctorProfile(),
+        fetchDoctorAppointments()
+      ])
+      if (!profileResult.ok) {
+        console.error('Profile error:', profileResult.error)
+        setError(profileResult.error || 'Failed to load doctor profile')
+        setCurrentDoctor(null)
+      } else {
+        setCurrentDoctor(profileResult.doctor)
+      }
+      if (!appointmentsResult.ok) {
+        console.error('Appointments error:', appointmentsResult.error)
+        setError(prev => prev || appointmentsResult.error || 'Failed to load appointments')
+      } else {
+        setAppointmentsList(appointmentsResult.appointments)
+      }
+    } catch (err) {
+      console.error('Load error:', err)
+      setError('Cannot reach the server. Is the backend running?')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const doctorId = currentDoctor?.id
+
+  const dayAppointments = useMemo(() => {
+    if (!doctorId) return []
+    const filtered = appointmentsList
+      .filter(apt => apt.doctorId === doctorId && apt.date === selectedDate)
+    if (statusFilter !== 'All') {
+      return filtered.filter(apt => apt.status === statusFilter).sort((a, b) => a.slotStart.localeCompare(b.slotStart))
+    }
+    return filtered.sort((a, b) => a.slotStart.localeCompare(b.slotStart))
+  }, [appointmentsList, selectedDate, doctorId, statusFilter])
+
+  const weekDates = useMemo(() => {
+    if (!doctorId) return []
+    const dates = []
+    const today = new Date()
+    const startOfWeek = new Date(today)
+    startOfWeek.setDate(today.getDate() - today.getDay() + (weekOffset * 7))
+
+    for (let i = 0; i < 7; i++) {
+      const date = new Date(startOfWeek)
+      date.setDate(startOfWeek.getDate() + i)
+      const dateStr = date.toISOString().split('T')[0]
+      const count = appointmentsList.filter(
+        apt => String(apt.doctorId) === String(doctorId) && apt.date === dateStr
+      ).length
+      dates.push({
+        date: dateStr,
+        day: date.toLocaleDateString('en-US', { weekday: 'short' }),
+        dateNum: date.getDate(),
+        count,
+        countLabel: count === 1 ? '1 appt' : `${count} appts`
+      })
+    }
+    return dates
+  }, [appointmentsList, doctorId, weekOffset])
 
   if (!user || user.role !== 'doctor') return null
 
-  const currentDoctor = findDoctor(user?.doctorId || user?.id)
+  if (loading) {
+    return (
+      <div className="flex min-h-screen bg-gray-50">
+        <Sidebar userRole="doctor" />
+        <main className="flex-1 p-6 pt-20 lg:pt-6 lg:p-8 mc-page-wrapper">
+          <PageHeader 
+            title="Doctor Schedule"
+            subtitle="Manage your daily appointments"
+          />
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="animate-spin text-blue-600" size={32} />
+            <span className="ml-3 text-gray-600">Loading...</span>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  if (error && !currentDoctor) {
+    return (
+      <div className="flex min-h-screen bg-gray-50">
+        <Sidebar userRole="doctor" />
+        <main className="flex-1 p-6 pt-20 lg:pt-6 lg:p-8 mc-page-wrapper">
+          <PageHeader 
+            title="Doctor Schedule"
+            subtitle="Manage your daily appointments"
+          />
+          <EmptyState 
+            icon={User}
+            title="Error loading profile"
+            description={error}
+          />
+        </main>
+      </div>
+    )
+  }
+
   if (!currentDoctor) {
     return (
       <div className="flex min-h-screen bg-gray-50">
@@ -65,39 +156,6 @@ function DoctorDashboard() {
     )
   }
 
-  const dayAppointments = useMemo(() => {
-    const filtered = appointmentsList
-      .filter(apt => apt.doctorId === currentDoctor.id && apt.date === selectedDate)
-    if (statusFilter !== 'All') {
-      return filtered.filter(apt => apt.status === statusFilter).sort((a, b) => a.slotStart.localeCompare(b.slotStart))
-    }
-    return filtered.sort((a, b) => a.slotStart.localeCompare(b.slotStart))
-  }, [appointmentsList, selectedDate, currentDoctor.id, statusFilter])
-
-  const weekDates = useMemo(() => {
-    const dates = []
-    const today = new Date()
-    const startOfWeek = new Date(today)
-    startOfWeek.setDate(today.getDate() - today.getDay() + (weekOffset * 7))
-
-    for (let i = 0; i < 7; i++) {
-      const date = new Date(startOfWeek)
-      date.setDate(startOfWeek.getDate() + i)
-      const dateStr = date.toISOString().split('T')[0]
-      const count = appointmentsList.filter(
-        apt => String(apt.doctorId) === String(currentDoctor.id) && apt.date === dateStr
-      ).length
-      dates.push({
-        date: dateStr,
-        day: date.toLocaleDateString('en-US', { weekday: 'short' }),
-        dateNum: date.getDate(),
-        count,
-        countLabel: count === 1 ? '1 appt' : `${count} appts`
-      })
-    }
-    return dates
-  }, [appointmentsList, currentDoctor.id, weekOffset])
-
   const stats = {
     total: dayAppointments.length,
     pending: dayAppointments.filter(apt => apt.status === 'Pending').length,
@@ -111,11 +169,20 @@ function DoctorDashboard() {
     return name.split(' ').map(n => n[0]).join('').toUpperCase()
   }
 
-  const updateStatus = (id, newStatus) => {
-    setAppointmentsList(appointmentsList.map(apt => 
-      apt.id === id ? { ...apt, status: newStatus } : apt
-    ))
-    setToast({ message: `Appointment ${newStatus}`, type: 'success' })
+  const updateStatus = async (id, newStatus) => {
+    try {
+      const result = await updateAppointmentStatus(id, newStatus)
+      if (!result.ok) {
+        setToast({ message: result.error || 'Failed to update appointment', type: 'error' })
+        return
+      }
+      setAppointmentsList(appointmentsList.map(apt => 
+        String(apt.id) === String(id) ? { ...apt, status: newStatus } : apt
+      ))
+      setToast({ message: `Appointment ${newStatus}`, type: 'success' })
+    } catch (err) {
+      setToast({ message: 'Cannot reach the server. Is the backend running?', type: 'error' })
+    }
   }
 
   const isFutureDate = (dateStr) => {

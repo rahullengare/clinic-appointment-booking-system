@@ -10,7 +10,7 @@ import doctorRoutes from './routes/doctor.js'
 import adminRoutes from './routes/admin.js'
 
 const app = express()
-app.use(cors({ origin: (process.env.CLIENT_URL || '').split(',').map((s) => s.trim()) }))
+app.use(cors({ origin: (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((s) => s.trim()) }))
 app.use(express.json())
 app.get('/api/health', (_q, res) => res.json({ ok: true, db: mongoose.connection.readyState === 1 }))
 app.use('/api/auth', authRoutes)

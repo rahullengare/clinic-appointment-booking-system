@@ -68,9 +68,10 @@ function DoctorProfile() {
     }
   }, [user, showApprovedNote])
 
+  const doctor = findDoctor(user?.doctorId || user?.id)
+
   if (!user || user.role !== 'doctor') return null
 
-  const doctor = findDoctor(user?.doctorId || user?.id)
   if (!doctor) {
     return (
       <div className="flex min-h-screen bg-gray-50">

@@ -23,13 +23,7 @@ for (let hour = 6; hour <= 22; hour++) {
 function Availability() {
   const navigate = useNavigate()
   const { user } = useUser()
-  const currentDoctor = findDoctor(user?.doctorId || user?.id)
-  const [availability, setAvailability] = useState(() => {
-    if (currentDoctor && currentDoctor.weeklyAvailability) {
-      return currentDoctor.weeklyAvailability
-    }
-    return []
-  })
+  const [availability, setAvailability] = useState([])
   const [selectedDay, setSelectedDay] = useState('Monday')
   const [toast, setToast] = useState(null)
   const [validationErrors, setValidationErrors] = useState({})
@@ -40,19 +34,26 @@ function Availability() {
     }
   }, [user, navigate])
 
+  const currentDoctor = findDoctor(user?.doctorId || user?.id)
+  const doctorId = currentDoctor?.id
+
   useEffect(() => {
-    if (currentDoctor) {
+    if (currentDoctor && currentDoctor.weeklyAvailability && availability.length === 0) {
+      setAvailability(currentDoctor.weeklyAvailability)
+    }
+  }, [currentDoctor, availability.length])
+
+  useEffect(() => {
+    if (doctorId) {
       const doctors = getDoctors()
       const updatedDoctors = doctors.map(d => 
-        String(d.id) === String(currentDoctor.id) 
+        String(d.id) === String(doctorId) 
           ? { ...d, weeklyAvailability: availability }
           : d
       )
       write('mc_doctors', updatedDoctors)
     }
-  }, [availability, currentDoctor])
-
-  if (!user || user.role !== 'doctor') return null
+  }, [availability, doctorId])
 
   const generateTimeSlots = (daySchedule) => {
     if (!daySchedule) return []
@@ -80,6 +81,8 @@ function Availability() {
 
   const selectedDaySchedule = availability.find(a => a.day === selectedDay)
   const timeSlots = useMemo(() => generateTimeSlots(selectedDaySchedule), [selectedDaySchedule])
+
+  if (!user || user.role !== 'doctor') return null
 
   const handleAvailabilitySave = () => {
     const errors = {}

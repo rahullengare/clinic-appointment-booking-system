@@ -1,5 +1,9 @@
 // Shared browser store. Replace each function body with an API call (VITE_API_URL) when the backend is ready.
 import { doctors as seedDoctors, appointments as seedAppts } from './mockData'
+import { apiPost, apiGet, apiPut, apiPatch, setToken } from './api.js'
+import { adaptAuthResponse, adaptDoctors, adaptDoctor, adaptAppointments, adaptAppointment } from './adapter.js'
+
+const USE_API = import.meta.env.VITE_USE_API === 'true'
 
 export const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }
 export const write = (k, v) => localStorage.setItem(k, JSON.stringify(v))
@@ -15,19 +19,204 @@ export const getDoctors = () => read('mc_doctors', seedDoctors.map((d) => ({ ...
 export const getApprovedDoctors = () => getDoctors().filter((d) => d.approval === 'Approved')
 export const findDoctor = (id) => getDoctors().find((d) => String(d.id) === String(id))
 
-const dup = (users, email) => users.some((u) => u.email.toLowerCase() === email.toLowerCase())
-
-export function registerUser(f) { // patients only; doctors apply via Book our Hospital
-  const users = getUsers()
-  if (dup(users, f.email)) return { error: 'This email is already registered. Please log in.' }
-  const user = { id: Date.now(), name: f.name, email: f.email, phone: f.phone, password: f.password, role: 'patient' }
-  write('mc_users', [...users, user])
-  return { user: strip(user) }
+export async function fetchDoctors(filters = {}) {
+  if (USE_API) {
+    try {
+      const queryParams = new URLSearchParams()
+      if (filters.specialization) queryParams.append('specialization', filters.specialization)
+      if (filters.q) queryParams.append('q', filters.q)
+      const url = `/doctors${queryParams.toString() ? '?' + queryParams.toString() : ''}`
+      const result = await apiGet(url)
+      if (result.error) return { ok: false, error: result.error, doctors: [] }
+      return { ok: true, doctors: adaptDoctors(result.data) }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?', doctors: [] }
+    }
+  }
+  let doctors = getApprovedDoctors()
+  if (filters.specialization) doctors = doctors.filter(d => d.specialization === filters.specialization)
+  if (filters.q) doctors = doctors.filter(d => d.name.toLowerCase().includes(filters.q.toLowerCase()))
+  return { ok: true, doctors }
 }
 
-export function applyAsDoctor(f) {
+export async function fetchDoctorProfile() {
+  if (USE_API) {
+    try {
+      const result = await apiGet('/doctor/profile')
+      if (result.error) return { ok: false, error: result.error, doctor: null }
+      return { ok: true, doctor: adaptDoctor(result.data) }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?', doctor: null }
+    }
+  }
+  const user = getUsers().find(u => u.role === 'doctor')
+  if (!user) return { ok: false, error: 'Doctor profile not found', doctor: null }
+  const doctor = findDoctor(user.doctorId || user.id)
+  return doctor ? { ok: true, doctor } : { ok: false, error: 'Doctor profile not found', doctor: null }
+}
+
+export async function fetchDoctorAppointments(date = null) {
+  if (USE_API) {
+    try {
+      const url = date ? `/doctor/appointments?date=${date}` : '/doctor/appointments'
+      const result = await apiGet(url)
+      if (result.error) return { ok: false, error: result.error, appointments: [] }
+      // Pass doctors list for fallback lookup if doctorId is not populated
+      const doctors = getDoctors()
+      return { ok: true, appointments: adaptAppointments(result.data, doctors) }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?', appointments: [] }
+    }
+  }
+  const appointments = getClinicAppointments()
+  if (date) return { ok: true, appointments: appointments.filter(a => a.date === date) }
+  return { ok: true, appointments }
+}
+
+export async function updateDoctorAvailability(weeklyAvailability) {
+  if (USE_API) {
+    try {
+      const result = await apiPut('/doctor/availability', { weeklyAvailability })
+      if (result.error) return { ok: false, error: result.error, doctor: null }
+      return { ok: true, doctor: adaptDoctor(result.data) }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?', doctor: null }
+    }
+  }
+  const doctors = getDoctors()
+  const user = getUsers().find(u => u.role === 'doctor')
+  if (!user) return { ok: false, error: 'Doctor not found' }
+  const updatedDoctors = doctors.map(d => 
+    String(d.id) === String(user.doctorId || user.id) ? { ...d, weeklyAvailability } : d
+  )
+  write('mc_doctors', updatedDoctors)
+  return { ok: true, doctor: updatedDoctors.find(d => String(d.id) === String(user.doctorId || user.id)) }
+}
+
+export async function updateAppointmentStatus(appointmentId, status) {
+  if (USE_API) {
+    try {
+      const result = await apiPatch(`/doctor/appointments/${appointmentId}/status`, { status })
+      if (result.error) return { ok: false, error: result.error, appointment: null }
+      return { ok: true, appointment: adaptAppointment(result.data) }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?', appointment: null }
+    }
+  }
+  const appointments = getClinicAppointments()
+  const appointment = appointments.find(a => String(a.id) === String(appointmentId))
+  if (!appointment) return { ok: false, error: 'Appointment not found' }
+  const updatedAppointments = appointments.map(a => 
+    String(a.id) === String(appointmentId) ? { ...a, status } : a
+  )
+  saveClinic(updatedAppointments)
+  return { ok: true, appointment: updatedAppointments.find(a => String(a.id) === String(appointmentId)) }
+}
+
+export async function fetchPatientAppointments() {
+  if (USE_API) {
+    try {
+      const result = await apiGet('/appointments/mine')
+      if (result.error) return { ok: false, error: result.error, appointments: [] }
+      // Pass doctors list for fallback lookup if doctorId is not populated
+      const doctors = getDoctors()
+      return { ok: true, appointments: adaptAppointments(result.data, doctors) }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?', appointments: [] }
+    }
+  }
+  const appointments = getClinicAppointments()
+  return { ok: true, appointments }
+}
+
+export async function cancelPatientAppointment(appointmentId) {
+  if (USE_API) {
+    try {
+      const result = await apiPatch(`/appointments/${appointmentId}/cancel`)
+      if (result.error) return { ok: false, error: result.error, appointment: null }
+      return { ok: true, appointment: adaptAppointment(result.data) }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?', appointment: null }
+    }
+  }
+  const appointments = getClinicAppointments()
+  const appointment = appointments.find(a => String(a.id) === String(appointmentId))
+  if (!appointment) return { ok: false, error: 'Appointment not found' }
+  const updatedAppointments = appointments.map(a => 
+    String(a.id) === String(appointmentId) ? { ...a, status: 'Cancelled' } : a
+  )
+  saveClinic(updatedAppointments)
+  return { ok: true, appointment: updatedAppointments.find(a => String(a.id) === String(appointmentId)) }
+}
+
+export async function reschedulePatientAppointment(appointmentId, date, slotStart, reason) {
+  if (USE_API) {
+    try {
+      const result = await apiPatch(`/appointments/${appointmentId}/reschedule`, { date, slotStart, reason })
+      if (result.error) return { ok: false, error: result.error, appointment: null }
+      return { ok: true, appointment: adaptAppointment(result.data) }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?', appointment: null }
+    }
+  }
+  const appointments = getClinicAppointments()
+  const appointment = appointments.find(a => String(a.id) === String(appointmentId))
+  if (!appointment) return { ok: false, error: 'Appointment not found' }
+  const [slotStartFormatted, slotEnd] = range(slotStart)
+  const updatedAppointments = appointments.map(a => 
+    String(a.id) === String(appointmentId) ? { ...a, date, slotStart: slotStartFormatted, slotEnd, status: 'Pending', reason } : a
+  )
+  saveClinic(updatedAppointments)
+  return { ok: true, appointment: updatedAppointments.find(a => String(a.id) === String(appointmentId)) }
+}
+
+export async function bookAppointment(doctorId, date, slot, reason = 'Booked online') {
+  if (USE_API) {
+    try {
+      const result = await apiPost('/appointments', { doctorId, date, slotStart: slot, reason })
+      if (result.error) return { ok: false, error: result.error, appointment: null }
+      return { ok: true, appointment: adaptAppointment(result.data) }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?', appointment: null }
+    }
+  }
+  // Browser mode - not used here, kept for compatibility
+  return { ok: false, error: 'Booking not supported in browser mode' }
+}
+
+const dup = (users, email) => users.some((u) => u.email.toLowerCase() === email.toLowerCase())
+
+export async function registerUser(f) { // patients only; doctors apply via Book our Hospital
+  if (USE_API) {
+    try {
+      const result = await apiPost('/auth/register', f)
+      if (result.error) return { ok: false, error: result.error }
+      const adapted = adaptAuthResponse(result.data)
+      if (adapted?.token) setToken(adapted.token)
+      return adapted ? { ok: true, user: adapted.user } : { ok: false, error: 'Registration failed' }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?' }
+    }
+  }
   const users = getUsers()
-  if (dup(users, f.email)) return { error: 'This email is already registered. Use a different email.' }
+  if (dup(users, f.email)) return { ok: false, error: 'This email is already registered. Please log in.' }
+  const user = { id: Date.now(), name: f.name, email: f.email, phone: f.phone, password: f.password, role: 'patient' }
+  write('mc_users', [...users, user])
+  return { ok: true, user: strip(user) }
+}
+
+export async function applyAsDoctor(f) {
+  if (USE_API) {
+    try {
+      const result = await apiPost('/auth/doctor-apply', f)
+      if (result.error) return { ok: false, error: result.error }
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?' }
+    }
+  }
+  const users = getUsers()
+  if (dup(users, f.email)) return { ok: false, error: 'This email is already registered. Use a different email.' }
   const userId = Date.now()
   const capitalizedName = f.name.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ')
   const formattedPhone = f.phone.replace(/[\s\-\(\)]/g, '').replace(/^(\+?91)?/, '')
@@ -44,19 +233,41 @@ export function applyAsDoctor(f) {
 
 const find = (email, password) => getUsers().find((x) => x.email.toLowerCase() === email.toLowerCase() && x.password === password)
 
-export function loginUser(email, password) {
+export async function loginUser(email, password) {
+  if (USE_API) {
+    try {
+      const result = await apiPost('/auth/login', { email, password })
+      if (result.error) return { ok: false, error: result.error }
+      const adapted = adaptAuthResponse(result.data)
+      if (adapted?.token) setToken(adapted.token)
+      return adapted ? { ok: true, user: adapted.user } : { ok: false, error: 'Login failed' }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?' }
+    }
+  }
   const u = find(email, password)
-  if (!u) return { error: 'Email or password is incorrect.' }
-  if (u.role === 'admin') return { error: 'Admins sign in at /admin/login.' }
+  if (!u) return { ok: false, error: 'Email or password is incorrect.' }
+  if (u.role === 'admin') return { ok: false, error: 'Admins sign in at /admin/login.' }
   if (u.role === 'doctor') {
     const d = findDoctor(u.doctorId || u.id)
-    if (d && d.approval !== 'Approved') return { error: d.approval === 'Pending' ? 'Your application is waiting for admin approval. You can log in once it is approved.' : `Your account is ${d.approval.toLowerCase()}. Please contact the admin.` }
+    if (d && d.approval !== 'Approved') return { ok: false, error: d.approval === 'Pending' ? 'Your application is waiting for admin approval. You can log in once it is approved.' : `Your account is ${d.approval.toLowerCase()}. Please contact the admin.` }
   }
-  return { user: strip(u) }
+  return { ok: true, user: strip(u) }
 }
-export function loginAdmin(email, password) {
+export async function loginAdmin(email, password) {
+  if (USE_API) {
+    try {
+      const result = await apiPost('/auth/admin/login', { email, password })
+      if (result.error) return { ok: false, error: result.error }
+      const adapted = adaptAuthResponse(result.data)
+      if (adapted?.token) setToken(adapted.token)
+      return adapted ? { ok: true, user: adapted.user } : { ok: false, error: 'Login failed' }
+    } catch (err) {
+      return { ok: false, error: 'Cannot reach the server. Is the backend running?' }
+    }
+  }
   const u = find(email, password)
-  return u && u.role === 'admin' ? { user: strip(u) } : { error: 'Admin email or password is incorrect.' }
+  return u && u.role === 'admin' ? { ok: true, user: strip(u) } : { ok: false, error: 'Admin email or password is incorrect.' }
 }
 const strip = ({ password, ...u }) => u // eslint-disable-line no-unused-vars
 
@@ -134,11 +345,13 @@ const timeToMinutes = (timeStr) => {
 }
 
 // Check if a slot is bookable for a patient (gap of at least 90 minutes from other active appointments)
-export const isSlotBookable = (patientEmail, doctorId, date, slotStart, ignoreAppointmentId = null) => {
+export const isSlotBookable = (patientEmail, doctorId, date, slotStart, ignoreAppointmentId = null, appointmentsList = null) => {
   const slotMinutes = timeToMinutes(slotStart)
   if (slotMinutes === null) return false
 
-  return !clinic().some((a) => {
+  const appointments = appointmentsList || clinic()
+
+  return !appointments.some((a) => {
     // Skip the appointment being rescheduled
     if (ignoreAppointmentId !== null && String(a.id) === String(ignoreAppointmentId)) return false
 
@@ -162,11 +375,13 @@ export const isSlotBookable = (patientEmail, doctorId, date, slotStart, ignoreAp
 }
 
 // Get the conflicting appointment if any
-export const getConflictingAppointment = (patientEmail, doctorId, date, slotStart, ignoreAppointmentId = null) => {
+export const getConflictingAppointment = (patientEmail, doctorId, date, slotStart, ignoreAppointmentId = null, appointmentsList = null) => {
   const slotMinutes = timeToMinutes(slotStart)
   if (slotMinutes === null) return null
 
-  for (const a of clinic()) {
+  const appointments = appointmentsList || clinic()
+
+  for (const a of appointments) {
     if (ignoreAppointmentId !== null && String(a.id) === String(ignoreAppointmentId)) continue
     if (a.patientEmail !== patientEmail) continue
     if (a.status !== 'Pending' && a.status !== 'Confirmed') continue

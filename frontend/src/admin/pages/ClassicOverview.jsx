@@ -11,6 +11,7 @@ import EmptyState from '../../shared/components/EmptyState'
 import Modal from '../../shared/components/Modal'
 import Toast from '../../shared/components/Toast'
 import Button from '../../shared/components/Button'
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import { 
   Users, 
   Calendar, 
@@ -23,7 +24,8 @@ import {
   CalendarDays,
   FileText
 } from 'lucide-react'
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts'
+
+const USE_API = import.meta.env.VITE_USE_API === 'true'
 
 const COLORS = {
   Pending: '#F59E0B',
@@ -305,9 +307,11 @@ function AdminDashboard() {
             title="Admin Dashboard" 
             subtitle="Overview of clinic operations"
           />
-          <Button variant="outline" onClick={() => setResetModalOpen(true)}>
-            Reset Demo Data
-          </Button>
+          {!USE_API && (
+            <Button variant="outline" onClick={() => setResetModalOpen(true)}>
+              Reset Demo Data
+            </Button>
+          )}
         </div>
         
         <p className="text-sm text-gray-500 mb-6">{today}</p>
