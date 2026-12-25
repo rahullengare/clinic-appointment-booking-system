@@ -6,7 +6,7 @@ const ADDRESS = 'MediCare+ Clinic, Shivaji Nagar, Pune, Maharashtra 411005'
 const Q = encodeURIComponent(ADDRESS)
 
 export function Contact() {
-  const [f, setF] = useState({ name: '', email: '', message: '' })
+  const [f, setF] = useState({ name: '', email: '', mobile: '', city: '', message: '' })
   const [sent, setSent] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   return (
@@ -25,6 +25,8 @@ export function Contact() {
             <div className="ms-fgrid">
               <label>Name<input required minLength={2} value={f.name} onChange={set('name')} /></label>
               <label>Email<input type="email" required value={f.email} onChange={set('email')} /></label>
+              <label>Mobile number<input type="tel" required pattern="[0-9+ ()-]{10,15}" value={f.mobile} onChange={set('mobile')} /></label>
+              <label>City<input required value={f.city} onChange={set('city')} /></label>
               <label className="ms-full">Message<textarea required minLength={10} rows="3" value={f.message} onChange={set('message')} /></label>
             </div>
             <button className="ms-btn">Send message</button>

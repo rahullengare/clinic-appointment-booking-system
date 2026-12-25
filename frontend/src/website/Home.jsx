@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { User, Stethoscope, ShieldCheck, CalendarCheck, Clock, Ban } from 'lucide-react'
+import { User, Stethoscope, CalendarCheck, Clock, Ban } from 'lucide-react'
 
 const STEPS = [
   ['Register', 'Patients sign up. Doctors apply through For Doctors.'],
@@ -11,7 +11,6 @@ const STEPS = [
 const ROLES = [
   [User, 'Patients', 'Search doctors, book, reschedule and cancel, and see every visit in one place.'],
   [Stethoscope, 'Doctors', 'Manage profile, fee and weekly availability, and confirm or complete appointments.'],
-  [ShieldCheck, 'Admins', 'Approve doctors and hospital applications, and watch appointment statistics.'],
 ]
 const STATS = [[CalendarCheck, '30 min', 'booking slots'], [Clock, '1h 30', 'one active booking per patient'], [Ban, '0', 'double bookings']]
 

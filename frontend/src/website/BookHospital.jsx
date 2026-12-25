@@ -46,6 +46,7 @@ export function BookHospital() {
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')
+  const [modalOpen, setModalOpen] = useState(false)
 
   const [specs, setSpecs] = useState(() => {
     try {
@@ -71,6 +72,18 @@ export function BookHospital() {
       })
       .catch(() => { })
   }, [])
+
+  useEffect(() => {
+    if (!modalOpen) return
+    const onKey = (e) => { if (e.key === 'Escape') setModalOpen(false) }
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [modalOpen])
 
   const set = (k) => (e) => {
     setF({ ...f, [k]: e.target.value })
@@ -141,6 +154,7 @@ export function BookHospital() {
     }
 
     setSubmittedEmail(f.email)
+    setModalOpen(false)
     setDone(true)
     setF(empty)
   }
@@ -231,7 +245,7 @@ export function BookHospital() {
           </div>
         ) : (
           <div className="ms-apply-wrap" style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: '20px', alignItems: 'start' }}>
-            <form className="ms-card" noValidate onSubmit={submit}>
+            <div className="ms-card">
               <h3>Apply: {plan} plan</h3>
               <p className="ms-muted">
                 Review the terms, then fill in your details.{' '}
@@ -249,173 +263,10 @@ export function BookHospital() {
                 <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I have read and agree to the Terms and Conditions, and all information I provide is accurate.
               </label>
 
-              {agree && (
-                <div className="ms-fgrid">
-                  {/* 1. Dr. Name */}
-                  <label>
-                    Dr. Name
-                    <input value={f.drName} onChange={set('drName')} placeholder="Dr. Rahul Shahaji Lengare" />
-                    {errors.drName && <span style={errStyle}>{errors.drName}</span>}
-                  </label>
-
-                  {/* 2. Mobile Number */}
-                  <label>
-                    Mobile Number
-                    <input type="tel" value={f.mobileNumber} onChange={set('mobileNumber')} placeholder="08668503391" />
-                    {errors.mobileNumber && <span style={errStyle}>{errors.mobileNumber}</span>}
-                  </label>
-
-                  {/* 3. Email */}
-                  <label>
-                    Email
-                    <input type="email" value={f.email} onChange={set('email')} placeholder="doctor@gmail.com" />
-                    {errors.email && <span style={errStyle}>{errors.email}</span>}
-                  </label>
-
-                  {/* 4. Home Address */}
-                  <label>
-                    Home Address
-                    <input value={f.homeAddress} onChange={set('homeAddress')} placeholder="Street, City, State" />
-                    {errors.homeAddress && <span style={errStyle}>{errors.homeAddress}</span>}
-                  </label>
-
-                  {/* 5. Reg. No/ NMC */}
-                  <label>
-                    Reg. No/ NMC
-                    <input value={f.regNoNmc} onChange={set('regNoNmc')} placeholder="NMC / State Medical Council reg. no." />
-                    {errors.regNoNmc && <span style={errStyle}>{errors.regNoNmc}</span>}
-                  </label>
-
-                  {/* 6. Specialization (Text Box + Auto-Suggest + Auto-Save) */}
-                  <div style={{ position: 'relative' }}>
-                    <label>
-                      Specialization
-                      <input
-                        type="text"
-                        autoComplete="off"
-                        value={f.specialization}
-                        placeholder="Type specialization (e.g. Cardiologist)"
-                        onFocus={() => setShowSpecList(true)}
-                        onChange={(e) => {
-                          set('specialization')(e)
-                          setShowSpecList(true)
-                        }}
-                        onBlur={() => setTimeout(() => setShowSpecList(false), 180)}
-                      />
-                      {errors.specialization && <span style={errStyle}>{errors.specialization}</span>}
-                    </label>
-
-                    {showSpecList && typedSpec !== '' && (
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: '100%',
-                          left: 0,
-                          right: 0,
-                          background: '#ffffff',
-                          border: '1px solid #cbd5e1',
-                          borderRadius: '8px',
-                          boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
-                          zIndex: 50,
-                          maxHeight: '180px',
-                          overflowY: 'auto',
-                        }}
-                      >
-                        {filteredSpecs.map((spec) => (
-                          <div
-                            key={spec}
-                            onMouseDown={() => selectSpec(spec)}
-                            style={{
-                              padding: '8px 12px',
-                              cursor: 'pointer',
-                              borderBottom: '1px solid #f1f5f9',
-                              fontSize: '0.9rem',
-                            }}
-                          >
-                            {spec}
-                          </div>
-                        ))}
-
-                        {!exactSpecExists && (
-                          <div
-                            onMouseDown={() => selectSpec(typedSpec)}
-                            style={{
-                              padding: '8px 12px',
-                              cursor: 'pointer',
-                              backgroundColor: '#eff6ff',
-                              color: '#1d4ed8',
-                              fontWeight: 600,
-                              fontSize: '0.88rem',
-                            }}
-                          >
-                            + Add "{typedSpec}" (Auto-save for future doctors)
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 7. Experience (Y/M) */}
-                  <label>
-                    Experience (Y/M)
-                    <input value={f.experience} onChange={set('experience')} placeholder="e.g. 5 Years 6 Months" />
-                    {errors.experience && <span style={errStyle}>{errors.experience}</span>}
-                  </label>
-
-                  {/* 8. Consultation fee (₹) */}
-                  <label>
-                    Consultation fee (₹)
-                    <input type="number" min="0" value={f.consultationFee} onChange={set('consultationFee')} placeholder="500" />
-                    {errors.consultationFee && <span style={errStyle}>{errors.consultationFee}</span>}
-                  </label>
-
-                  {/* 9. Hospital Name */}
-                  <label>
-                    Hospital Name
-                    <input value={f.hospitalName} onChange={set('hospitalName')} placeholder="Hospital / clinic name" />
-                    {errors.hospitalName && <span style={errStyle}>{errors.hospitalName}</span>}
-                  </label>
-
-                  {/* 10. Hospital Reg. No./CEA */}
-                  <label>
-                    Hospital Reg. No./CEA
-                    <input value={f.hospitalRegNoCea} onChange={set('hospitalRegNoCea')} placeholder="CEA / Hospital reg. no." />
-                    {errors.hospitalRegNoCea && <span style={errStyle}>{errors.hospitalRegNoCea}</span>}
-                  </label>
-
-                  {/* 11. Reception Contact */}
-                  <label>
-                    Reception Contact
-                    <input type="tel" value={f.receptionContact} onChange={set('receptionContact')} placeholder="+91 98765 43210" />
-                    {errors.receptionContact && <span style={errStyle}>{errors.receptionContact}</span>}
-                  </label>
-
-                  {/* 12. Set Password */}
-                  <label>
-                    Set Password
-                    <input type="password" value={f.password} onChange={set('password')} placeholder="Enter password" />
-                    {errors.password && <span style={errStyle}>{errors.password}</span>}
-                  </label>
-
-                  {/* 13. Confirm Password */}
-                  <label className="ms-full">
-                    Confirm Password
-                    <input type="password" value={f.confirmPassword} onChange={set('confirmPassword')} placeholder="Confirm password" />
-                    {errors.confirmPassword && <span style={errStyle}>{errors.confirmPassword}</span>}
-                  </label>
-
-                  {err && (
-                    <p role="alert" className="ms-full" style={{ color: '#b91c1c', fontWeight: 500 }}>
-                      {err}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <button className="ms-btn" disabled={!agree || loading} style={{ marginTop: 14 }}>
-                {loading ? 'Submitting Application...' : 'Submit Application'}
+              <button type="button" className="ms-btn" disabled={!agree} style={{ marginTop: 14 }} onClick={() => setModalOpen(true)}>
+                Apply
               </button>
-            </form>
+            </div>
 
             <aside className="ms-card ms-aside">
               <span className="ms-pill">Your plan</span>
@@ -430,6 +281,183 @@ export function BookHospital() {
                 ))}
               </ul>
             </aside>
+            {modalOpen && (
+              <div className="ms-modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) setModalOpen(false) }}>
+                <div className="ms-card ms-modal" role="dialog" aria-modal="true" aria-labelledby="apply-title">
+                  <div className="ms-modal-head">
+                    <h2 id="apply-title">Doctor application for MediCare+</h2>
+                    <button type="button" className="ms-close" aria-label="Close" onClick={() => setModalOpen(false)}>×</button>
+                  </div>
+                  <form className="ms-modal-body" noValidate onSubmit={submit}>
+                    <span className="ms-planchip">Plan: {plan} · ₹{activePlanObj.price}/month</span>
+                  <div className="ms-fgrid">
+                    {/* 1. Dr. Name */}
+                    <label>
+                      Dr. Name
+                      <input value={f.drName} onChange={set('drName')} placeholder="Dr. Rahul Shahaji Lengare" />
+                      {errors.drName && <span style={errStyle}>{errors.drName}</span>}
+                    </label>
+
+                    {/* 2. Mobile Number */}
+                    <label>
+                      Mobile Number
+                      <input type="tel" value={f.mobileNumber} onChange={set('mobileNumber')} placeholder="08668503391" />
+                      {errors.mobileNumber && <span style={errStyle}>{errors.mobileNumber}</span>}
+                    </label>
+
+                    {/* 3. Email */}
+                    <label>
+                      Email
+                      <input type="email" value={f.email} onChange={set('email')} placeholder="doctor@gmail.com" />
+                      {errors.email && <span style={errStyle}>{errors.email}</span>}
+                    </label>
+
+                    {/* 4. Home Address */}
+                    <label>
+                      Home Address
+                      <input value={f.homeAddress} onChange={set('homeAddress')} placeholder="Street, City, State" />
+                      {errors.homeAddress && <span style={errStyle}>{errors.homeAddress}</span>}
+                    </label>
+
+                    {/* 5. Reg. No/ NMC */}
+                    <label>
+                      Reg. No/ NMC
+                      <input value={f.regNoNmc} onChange={set('regNoNmc')} placeholder="NMC / State Medical Council reg. no." />
+                      {errors.regNoNmc && <span style={errStyle}>{errors.regNoNmc}</span>}
+                    </label>
+
+                    {/* 6. Specialization (Text Box + Auto-Suggest + Auto-Save) */}
+                    <div style={{ position: 'relative' }}>
+                      <label>
+                        Specialization
+                        <input
+                          type="text"
+                          autoComplete="off"
+                          value={f.specialization}
+                          placeholder="Type specialization (e.g. Cardiologist)"
+                          onFocus={() => setShowSpecList(true)}
+                          onChange={(e) => {
+                            set('specialization')(e)
+                            setShowSpecList(true)
+                          }}
+                          onBlur={() => setTimeout(() => setShowSpecList(false), 180)}
+                        />
+                        {errors.specialization && <span style={errStyle}>{errors.specialization}</span>}
+                      </label>
+
+                      {showSpecList && typedSpec !== '' && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '100%',
+                            left: 0,
+                            right: 0,
+                            background: '#ffffff',
+                            border: '1px solid #cbd5e1',
+                            borderRadius: '8px',
+                            boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
+                            zIndex: 50,
+                            maxHeight: '180px',
+                            overflowY: 'auto',
+                          }}
+                        >
+                          {filteredSpecs.map((spec) => (
+                            <div
+                              key={spec}
+                              onMouseDown={() => selectSpec(spec)}
+                              style={{
+                                padding: '8px 12px',
+                                cursor: 'pointer',
+                                borderBottom: '1px solid #f1f5f9',
+                                fontSize: '0.9rem',
+                              }}
+                            >
+                              {spec}
+                            </div>
+                          ))}
+
+                          {!exactSpecExists && (
+                            <div
+                              onMouseDown={() => selectSpec(typedSpec)}
+                              style={{
+                                padding: '8px 12px',
+                                cursor: 'pointer',
+                                backgroundColor: '#eff6ff',
+                                color: '#1d4ed8',
+                                fontWeight: 600,
+                                fontSize: '0.88rem',
+                              }}
+                            >
+                              + Add "{typedSpec}" (Auto-save for future doctors)
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 7. Experience (Y/M) */}
+                    <label>
+                      Experience (Y/M)
+                      <input value={f.experience} onChange={set('experience')} placeholder="e.g. 5 Years 6 Months" />
+                      {errors.experience && <span style={errStyle}>{errors.experience}</span>}
+                    </label>
+
+                    {/* 8. Consultation fee (₹) */}
+                    <label>
+                      Consultation fee (₹)
+                      <input type="number" min="0" value={f.consultationFee} onChange={set('consultationFee')} placeholder="500" />
+                      {errors.consultationFee && <span style={errStyle}>{errors.consultationFee}</span>}
+                    </label>
+
+                    {/* 9. Hospital Name */}
+                    <label>
+                      Hospital Name
+                      <input value={f.hospitalName} onChange={set('hospitalName')} placeholder="Hospital / clinic name" />
+                      {errors.hospitalName && <span style={errStyle}>{errors.hospitalName}</span>}
+                    </label>
+
+                    {/* 10. Hospital Reg. No./CEA */}
+                    <label>
+                      Hospital Reg. No./CEA
+                      <input value={f.hospitalRegNoCea} onChange={set('hospitalRegNoCea')} placeholder="CEA / Hospital reg. no." />
+                      {errors.hospitalRegNoCea && <span style={errStyle}>{errors.hospitalRegNoCea}</span>}
+                    </label>
+
+                    {/* 11. Reception Contact */}
+                    <label>
+                      Reception Contact
+                      <input type="tel" value={f.receptionContact} onChange={set('receptionContact')} placeholder="+91 98765 43210" />
+                      {errors.receptionContact && <span style={errStyle}>{errors.receptionContact}</span>}
+                    </label>
+
+                    {/* 12. Set Password */}
+                    <label>
+                      Set Password
+                      <input type="password" value={f.password} onChange={set('password')} placeholder="Enter password" />
+                      {errors.password && <span style={errStyle}>{errors.password}</span>}
+                    </label>
+
+                    {/* 13. Confirm Password */}
+                    <label className="ms-full">
+                      Confirm Password
+                      <input type="password" value={f.confirmPassword} onChange={set('confirmPassword')} placeholder="Confirm password" />
+                      {errors.confirmPassword && <span style={errStyle}>{errors.confirmPassword}</span>}
+                    </label>
+
+                    {err && (
+                      <p role="alert" className="ms-full" style={{ color: '#b91c1c', fontWeight: 500 }}>
+                        {err}
+                      </p>
+                    )}
+                  </div>
+
+                    <button className="ms-btn" disabled={loading} style={{ marginTop: 14 }}>
+                      {loading ? 'Submitting Application...' : 'Submit application'}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
           </div>
         ))}
     </>
